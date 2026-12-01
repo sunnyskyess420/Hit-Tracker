@@ -500,6 +500,9 @@
   .ico-btn{background:var(--surface2); border:1px solid var(--hair); border-radius:12px}
   .ico-20{width:19px;height:19px;display:block}
   .qbtn-empty{border-style:dashed;color:var(--muted);font-weight:500}
+  .bank-clear{background:none;border:0;padding:0;margin-top:4px;font-size:11px;font-family:inherit;
+    color:var(--muted);text-decoration:underline;cursor:pointer}
+  .bank-clear[hidden]{display:none}
   .gph-clear{background:color-mix(in srgb, var(--green-bright) 16%, transparent);border:1px solid var(--border2);
     color:var(--text);border-radius:999px;padding:3px 8px;font-size:11px;font-family:inherit;cursor:pointer;margin-right:6px}
   .qbtn,.chip{background:var(--surface2); border-color:var(--border2)}
@@ -688,7 +691,8 @@
         <div class="limit-info">
           <div id="limitNotice"></div>
           <div class="grid" style="margin-top:8px">
-            <div class="stat"><span class="stat-l">Extra from yesterday</span><b id="goalBankStat">—</b><small class="stat-d" id="bankNote">unused allowance, not weed</small></div>
+            <div class="stat"><span class="stat-l">Extra from yesterday</span><b id="goalBankStat">—</b><small class="stat-d" id="bankNote">unused allowance, not weed</small>
+              <button class="bank-clear" id="bankClearBtn" hidden onclick="clearBank()">Clear this</button></div>
             <div class="stat"><span class="stat-l">Since last toke</span><b id="currentGap">—</b><small class="stat-d">awake time</small></div>
           </div>
         </div>
@@ -1508,7 +1512,8 @@ function defaultSettings(){
     deviceGramsPerHit: {},  // #9: device -> grams; overrides defaultGramsPerHit when set
     deviceLastAmount: {},   // device -> grams you typed last time (remembered, not retroactive)
     tagColors: {},          // #13: tag name -> #rrggbb
-    goalBankEnabled: false, // #15: carry unused daily-goal allowance forward
+    goalBankEnabled: false,
+    bankClearedOn: "",       // a day where you said "I don't have that left" — no carry-in // #15: carry unused daily-goal allowance forward
     // "Add details" defaults you commit with the Save button. They are reloaded
     // every restart and reused for every toke until you tap Save again. Size,
     // amount, cost and the other rating sliders are intentionally NOT saved
@@ -1744,6 +1749,7 @@ function loadAll(){
   settings.concAt = settings.concAt && !isNaN(+new Date(settings.concAt)) ? settings.concAt : null;
   const cleanReups = a => Array.isArray(a) ? a.filter(r => r && !isNaN(+new Date(r.at)) && +r.g > 0)
       .map(r => ({at:r.at, g:+r.g, price:Math.max(0, +r.price || 0)})) : [];
+  settings.bankClearedOn = typeof settings.bankClearedOn === "string" ? settings.bankClearedOn : "";
   if (!Array.isArray(settings.trash)) settings.trash = [];
   settings.trash = settings.trash.filter(function(t){ return t && t.entry && typeof t.kind === "string"; }).slice(0, 20);
   settings.vapeCartSize = Math.max(0, +settings.vapeCartSize || 0.5);
@@ -2649,6 +2655,9 @@ function todaysHits(){ const k=dayKey(new Date()); return log.filter(x=>dayKey(x
 function computeGoalBank(){
   const limit = +settings.dailyLimit || 0;
   if (!limit || !settings.goalBankEnabled || !log.length) return 0;
+  // You can overrule the estimate: yesterday's leftover is a guess, and if you
+  // smoked or gave it away without logging it, the guess is simply wrong.
+  if (settings.bankClearedOn === dayKey(new Date())) return 0;
   const isGrams = usingGrams();
   const yKey = addDaysAgo(1);
   const yLog = log.filter(x => dayKey(x.time) === yKey);
@@ -2664,6 +2673,17 @@ function computeGoalBank(){
     if (bank > onHand) bank = Math.max(0, onHand);
   }
   return r4(bank);
+}
+function clearBank(){
+  const before = settings.bankClearedOn || "";
+  settings.bankClearedOn = dayKey(new Date());
+  saveSettingsObj();
+  renderLimit(); renderTodayNotes(); renderStash();
+  toast("Cleared yesterday's leftover", { label:"Undo", fn:function(){
+    settings.bankClearedOn = before; saveSettingsObj();
+    renderLimit(); renderTodayNotes(); renderStash();
+    toast("Restored");
+  }});
 }
 function renderLimit(){
   const limit = +settings.dailyLimit || 0;
@@ -2683,6 +2703,14 @@ function renderLimit(){
     else if (!settings.goalBankEnabled) bankEl.textContent = "off";
     else bankEl.textContent = isGrams ? gramsFmt(bank) : fmtTokes(bank);
   }
+  // Reset control only when there is something to clear.
+  const clearBtn = document.getElementById("bankClearBtn");
+  const bankNote = document.getElementById("bankNote");
+  const clearedToday = settings.bankClearedOn === dayKey(new Date());
+  if (clearBtn) clearBtn.hidden = !(limit > 0 && settings.goalBankEnabled && !clearedToday);
+  if (bankNote) bankNote.textContent = clearedToday
+    ? "cleared for today"
+    : "unused allowance, not weed";
   // Headline number for the card: what is actually left today.
   const leftEl = document.getElementById("todayLeft");
   if (leftEl){
@@ -5682,7 +5710,8 @@ function renderTodayNotes(){
   }
   const bankNote = document.getElementById("bankNote");
   if (bankNote){
-    if (!settings.goalBankEnabled) bankNote.textContent = "turned off in Settings";
+    if (settings.bankClearedOn === dayKey(new Date())) bankNote.textContent = "cleared for today";
+    else if (!settings.goalBankEnabled) bankNote.textContent = "turned off in Settings";
     else if (bank > 0){
       const yKey = addDaysAgo(1);
       const yUsed = isGrams
@@ -5884,6 +5913,19 @@ function runSelfTests(){
     eq("gramsFmt(0.02)", gramsFmt(0.02), "0.02g");
     eq("gramsFmt(null)", gramsFmt(null), "\u2014");
     eq("money(1.5)", money(1.5), "$1.50");
+
+    // Extra from yesterday: the estimate must be overridable for one day only.
+    const bLog = log.slice(), bLimit = settings.dailyLimit, bOn = settings.goalBankEnabled, bClear = settings.bankClearedOn;
+    const yest = new Date(Date.now() - 86400000);
+    log = [{id:"bank-1", time:new Date(yest.getFullYear(), yest.getMonth(), yest.getDate(), 15, 0).toISOString(), amount:0.85, device:"Joint", size:"Large", tags:[]}];
+    settings.dailyLimit = 1; settings.goalBankEnabled = true; settings.bankClearedOn = "";
+    settings.inventoryFix = null;
+    eq("bank carries 0.15g of yesterday's unused limit", computeGoalBank(), 0.15);
+    settings.bankClearedOn = dayKey(new Date());
+    eq("clearing zeroes the carry-in", computeGoalBank(), 0);
+    settings.bankClearedOn = addDaysAgo(2);
+    ok("clearing is per-day, not permanent", computeGoalBank() > 0, computeGoalBank());
+    log = bLog; settings.dailyLimit = bLimit; settings.goalBankEnabled = bOn; settings.bankClearedOn = bClear;
 
     // Trash: a delete must stay recoverable, and must not come back twice.
     const tSaved = JSON.stringify(settings.trash || []);
