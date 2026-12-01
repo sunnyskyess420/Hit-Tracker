@@ -669,7 +669,7 @@
       <h2>Today</h2>
       <div class="limit-wrap">
         <div class="ring-box">
-          <svg viewBox="0 0 120 120">
+          <svg id="ringSvg" viewBox="0 0 120 120" role="img" aria-label="daily limit progress">
             <circle cx="60" cy="60" r="52" fill="none" stroke="#2a2f36" stroke-width="10"/>
             <circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="var(--green-bright)" stroke-width="10"
               stroke-dasharray="326.7" stroke-dashoffset="326.7" stroke-linecap="round"
@@ -1510,6 +1510,9 @@ let checkins = [];            // [{date:"YYYY-MM-DD", sleep, mood, productivity,
 let stash = [];               // [{id, date, type:"buy"|"giveaway", amount, price, source, note}]
 let bustups = [];             // [{id, date:"YYYY-MM-DD", amount, note}] — grinding batch markers
 let charts = {};
+// Charts only redraw when the data feeding them changed — renderAll runs on
+// every tap, but rebuilding 6 Chart.js instances each time is the expensive part.
+let chartsDirty = true;
 let unlocked = true;          // false when PIN lock is engaged
 let vault = null;             // vault header when encryption at rest is on
 let vaultKey = null;          // AES key, held in memory only while unlocked
@@ -1859,10 +1862,10 @@ function ratingValue(id){
 // Safe text setter — ignores missing elements so we can remove stat boxes without breaking JS
 function setText(id, txt){ const el = document.getElementById(id); if (el) el.textContent = txt; }
 
-function saveLog(){ if (vault) return queueVaultSave(); localStorage.setItem(KEY, JSON.stringify(log)); idbPut(KEY, log); }
-function saveSettingsObj(){ if (vault) return queueVaultSave(); localStorage.setItem(SETTINGS_K, JSON.stringify(settings)); idbPut(SETTINGS_K, settings); }
+function saveLog(){ chartsDirty = true; if (vault) return queueVaultSave(); localStorage.setItem(KEY, JSON.stringify(log)); idbPut(KEY, log); }
+function saveSettingsObj(){ chartsDirty = true; if (vault) return queueVaultSave(); localStorage.setItem(SETTINGS_K, JSON.stringify(settings)); idbPut(SETTINGS_K, settings); }
 function saveCheckins(){ if (vault) return queueVaultSave(); localStorage.setItem(CHECKIN_K, JSON.stringify(checkins)); idbPut(CHECKIN_K, checkins); }
-function saveStash(){ if (vault) return queueVaultSave(); localStorage.setItem(STASH_K, JSON.stringify(stash)); idbPut(STASH_K, stash); }
+function saveStash(){ chartsDirty = true; if (vault) return queueVaultSave(); localStorage.setItem(STASH_K, JSON.stringify(stash)); idbPut(STASH_K, stash); }
 function saveBustups(){ if (vault) return queueVaultSave(); localStorage.setItem(BUSTUP_K, JSON.stringify(bustups)); idbPut(BUSTUP_K, bustups); }
 
 /* ---- IndexedDB durability mirror ----
@@ -2547,6 +2550,7 @@ function renderLimit(){
   const usedTxt = isGrams ? gramsFmt(used) : fmtTokes(used);
   document.getElementById("ringCount").textContent = usedTxt;
   const arc = document.getElementById("ringArc");
+  const ringSvg = document.getElementById("ringSvg");
   const C = 326.7; // 2*pi*52
   const notice = document.getElementById("limitNotice");
   const bankEl = document.getElementById("goalBankStat");
@@ -2567,6 +2571,7 @@ function renderLimit(){
     arc.setAttribute("stroke-dashoffset", C);
     arc.setAttribute("stroke","var(--muted2)");
     document.getElementById("ringSub").textContent = "no limit set";
+    if (ringSvg) ringSvg.setAttribute("aria-label", usedTxt + " used, no limit set");
     notice.innerHTML = '<div class="notice ok">No daily limit set. Set one in ⚙️ to see progress here.</div>';
     return;
   }
@@ -2575,6 +2580,7 @@ function renderLimit(){
   const effTxt = isGrams ? gramsFmt(effLimit) : fmtTokes(effLimit);
   const limitTxt = isGrams ? gramsFmt(limit) : fmtTokes(limit);
   document.getElementById("ringSub").textContent = bank>0 ? `${usedTxt} / ${effTxt}` : `${usedTxt} / ${limitTxt}`;
+  if (ringSvg) ringSvg.setAttribute("aria-label", `${usedTxt} of ${bank>0?effTxt:limitTxt} used`);
   let color = "var(--green-bright)", cls="ok", msg="", detail="";
   const u = r4(used), l = r4(effLimit);
   // "limit" everywhere, never "goal": the setting is called Daily limit, and
@@ -3664,6 +3670,7 @@ function setTrendDays(d){
   document.querySelectorAll("#trendRange .chip").forEach(c =>
     c.classList.toggle("active", +c.dataset.days === d));
   renderCharts();
+  chartsDirty = false; // renderCharts just drew current data; renderAll needn't redo it
 }
 function renderCharts(){
   if (!window.Chart){ document.getElementById("noChartWarn").classList.remove("hidden"); return; }
@@ -5537,7 +5544,15 @@ function renderStreaks(){
   setText("streakCurrent", s.current);
   setText("streakLongest", s.longest);
 }
+let _renderTimer = null;
+// Rapid taps (log, undo, settings) collapse into one redraw 250 ms after the
+// last call instead of rebuilding the whole page per tap. init() calls
+// renderAllNow() directly for an instant first paint.
 function renderAll(){
+  clearTimeout(_renderTimer);
+  _renderTimer = setTimeout(renderAllNow, 250);
+}
+function renderAllNow(){
   const todayKey=dayKey(new Date()), yKey=addDaysAgo(1);
   const today=tokesOf(log.filter(x=>dayKey(x.time)===todayKey));
   const yesterday=tokesOf(log.filter(x=>dayKey(x.time)===yKey));
@@ -5609,7 +5624,7 @@ function renderAll(){
   renderBackupReminder();
 
   calRender();
-  renderCharts();
+  if (chartsDirty){ renderCharts(); chartsDirty = false; }
   renderWeekSummary();
   renderInsights();
   renderCorrelations();
@@ -5948,7 +5963,7 @@ function init(){
   document.querySelectorAll('#details input[type="range"]').forEach(el=>{
     el.addEventListener("input", ()=>{ el.dataset.touched = "1"; });
   });
-  renderAll();
+  renderAllNow();
 
   // main button behaviour
   document.getElementById("logButton").onclick = ()=>{
