@@ -6058,6 +6058,14 @@ if (/[?&]selftest\b/.test(location.search)){
   setTimeout(async ()=>{
     const results = runSelfTests().concat(await runCryptoTests());
     const failed = results.filter(r => !r.pass);
+    // Machine-readable result for tools/selftest.js (CI gate).
+    window.__selfTests = {
+      passed: results.length - failed.length,
+      failed: failed.length,
+      failures: failed.map(r => r.test + (r.got !== undefined
+        ? " — got " + JSON.stringify(r.got) + ", want " + JSON.stringify(r.want)
+        : ""))
+    };
     console.table(results);
     document.title = (failed.length ? "SELFTEST FAIL " : "SELFTEST PASS ")
       + (results.length - failed.length) + "/" + results.length;
