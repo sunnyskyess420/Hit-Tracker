@@ -4850,7 +4850,7 @@ function showInstallHelp(){
   else if (/Chrome\//.test(ua)) how = "In Chrome: the install icon in the address bar, or menu \u22ee \u2192 Cast, save and share \u2192 Install page as app.";
   else if (/Safari/.test(ua)) how = "On iPhone/iPad: Share \u2192 Add to Home Screen. On Mac Safari: File \u2192 Add to Dock.";
   else how = "Open the browser menu and look for \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.";
-  toast(how);
+  toast(how + " If your browser refuses, open the site in Samsung Internet \u2192 \u22ee \u2192 Add page to \u2192 Home screen.");
 }
 function exportCSV(){
   settings.lastBackup = new Date().toISOString();

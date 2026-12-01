@@ -39,6 +39,15 @@
       "purpose": "maskable"
     }
   ],
+  "screenshots": [
+    {
+      "src": "screenshot.jpg",
+      "sizes": "1080x1920",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Take a Toke and daily limit"
+    }
+  ],
   "shortcuts": [
     {
       "name": "Take a Toke",
