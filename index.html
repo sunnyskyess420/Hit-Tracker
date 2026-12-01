@@ -1626,7 +1626,7 @@ async function writeVaultNow(){
   if (!vault || !vaultKey) return false;
   try{
     const blob = await encryptVaultPayload(snapshotState(), vaultKey, unb64(vault.salt));
-    localStorage.setItem(VAULT_K, JSON.stringify(blob));
+    safeSet(VAULT_K, JSON.stringify(blob));
     idbPut(VAULT_K, blob);
     vault = blob;
     return true;
@@ -1656,7 +1656,7 @@ async function enableEncryption(pin){
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await deriveVaultKey(pin, salt, VAULT_ITER);
   const blob = await encryptVaultPayload(snapshotState(), key, salt);
-  localStorage.setItem(VAULT_K, JSON.stringify(blob));
+  safeSet(VAULT_K, JSON.stringify(blob));
   idbPut(VAULT_K, blob);
   vault = blob; vaultKey = key;
   // Drop every plaintext copy, including the IndexedDB mirrors.
@@ -1668,11 +1668,11 @@ async function enableEncryption(pin){
 }
 function disableEncryption(){
   if (!vault) return false;
-  localStorage.setItem(KEY, JSON.stringify(log));            idbPut(KEY, log);
-  localStorage.setItem(SETTINGS_K, JSON.stringify(settings)); idbPut(SETTINGS_K, settings);
-  localStorage.setItem(CHECKIN_K, JSON.stringify(checkins)); idbPut(CHECKIN_K, checkins);
-  localStorage.setItem(STASH_K, JSON.stringify(stash));      idbPut(STASH_K, stash);
-  localStorage.setItem(BUSTUP_K, JSON.stringify(bustups));   idbPut(BUSTUP_K, bustups);
+  safeSet(KEY, JSON.stringify(log));            idbPut(KEY, log);
+  safeSet(SETTINGS_K, JSON.stringify(settings)); idbPut(SETTINGS_K, settings);
+  safeSet(CHECKIN_K, JSON.stringify(checkins)); idbPut(CHECKIN_K, checkins);
+  safeSet(STASH_K, JSON.stringify(stash));      idbPut(STASH_K, stash);
+  safeSet(BUSTUP_K, JSON.stringify(bustups));   idbPut(BUSTUP_K, bustups);
   localStorage.removeItem(VAULT_K);
   localStorage.removeItem(LOCK_K);
   idbPut(VAULT_K, null);
@@ -1685,7 +1685,7 @@ function lockState(){
   try { return Object.assign({attempts:0, until:0}, JSON.parse(localStorage.getItem(LOCK_K) || "{}")); }
   catch(e){ return {attempts:0, until:0}; }
 }
-function setLockState(o){ localStorage.setItem(LOCK_K, JSON.stringify({attempts:+o.attempts||0, until:+o.until||0})); }
+function setLockState(o){ safeSet(LOCK_K, JSON.stringify({attempts:+o.attempts||0, until:+o.until||0})); }
 function pinLockedUntil(){ return (vault && !vaultKey) ? (+lockState().until || 0) : (+settings.pinLockUntil || 0); }
 
 function loadAll(){
@@ -1917,7 +1917,7 @@ function saveLog(){ chartsDirty = true; if (vault) return queueVaultSave(); safe
 function saveSettingsObj(){ chartsDirty = true; if (vault) return queueVaultSave(); safeSet(SETTINGS_K, JSON.stringify(settings)); idbPut(SETTINGS_K, settings); }
 function saveCheckins(){ if (vault) return queueVaultSave(); safeSet(CHECKIN_K, JSON.stringify(checkins)); idbPut(CHECKIN_K, checkins); }
 function saveStash(){ chartsDirty = true; if (vault) return queueVaultSave(); safeSet(STASH_K, JSON.stringify(stash)); idbPut(STASH_K, stash); }
-function saveBustups(){ if (vault) return queueVaultSave(); localStorage.setItem(BUSTUP_K, JSON.stringify(bustups)); idbPut(BUSTUP_K, bustups); }
+function saveBustups(){ if (vault) return queueVaultSave(); safeSet(BUSTUP_K, JSON.stringify(bustups)); idbPut(BUSTUP_K, bustups); }
 
 /* ---- IndexedDB durability mirror ----
    localStorage can be evicted by browser storage pressure, "clear site data",
