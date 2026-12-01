@@ -627,6 +627,14 @@
 
 <div class="wrap" id="appWrap">
 
+  <div class="card hidden" id="storageCard">
+    <h2>Storage</h2>
+    <p class="tiny" id="storageLine" style="margin:0"></p>
+    <div class="row" style="margin-top:8px">
+      <button class="secondary" onclick="openSettings();showSettingsPane('privacy',true)">Data &amp; backup \u2192</button>
+    </div>
+  </div>
+
   <header class="topbar">
     <h1>Sunnys Tokes Tracker</h1>
     <button class="ico-btn" title="Lock" aria-label="Lock" onclick="engageLock()"><svg class="ico-20" aria-hidden="true"><use href="#ico-lock"/></svg></button>
@@ -988,6 +996,7 @@
     <p class="tiny" id="vapeDetail" style="margin-top:8px"></p>
     <p class="tiny" id="concDetail" style="margin-top:2px"></p>
     <p class="tiny" id="otherMoney" style="margin-top:6px"></p>
+    <p class="tiny" id="costPerToke" style="margin-top:2px"></p>
   </div>
 
   <!-- ===== CALENDAR ===== -->
@@ -1286,6 +1295,9 @@
       <div><label>Vape on hand (g)</label><input type="number" id="otherVape" step="0.01" min="0" placeholder="0.5"></div>
       <div><label>Concentrate on hand (g)</label><input type="number" id="otherConc" step="0.01" min="0" placeholder="1"></div>
     </div>
+    <div class="chart-row">
+      <div><label>Full vape cart size (g)</label><input type="number" id="otherCartSize" step="0.01" min="0" placeholder="0.5"></div>
+    </div>
     <p class="tiny" id="otherUsedLine" style="margin-top:8px"></p>
     <button class="secondary" style="background:var(--green);color:#fff;width:100%;margin-top:12px" onclick="saveOtherStash()">Save</button>
     <h2 style="font-size:13px;color:var(--muted);margin-top:16px">Reups you added</h2>
@@ -1479,6 +1491,7 @@ function defaultSettings(){
     concOnHand: null,      // grams of concentrate counted
     concAt: null,
     concReups: [],
+    vapeCartSize: 0.5,      // grams in a full cart, so "how full is it" can be shown
     sleepEnabled: false,    // exclude a nightly window from gap averages
     sleepStart: "01:00",    // "HH:MM" local
     sleepEnd: "10:00",
@@ -1724,6 +1737,7 @@ function loadAll(){
   settings.concAt = settings.concAt && !isNaN(+new Date(settings.concAt)) ? settings.concAt : null;
   const cleanReups = a => Array.isArray(a) ? a.filter(r => r && !isNaN(+new Date(r.at)) && +r.g > 0)
       .map(r => ({at:r.at, g:+r.g, price:Math.max(0, +r.price || 0)})) : [];
+  settings.vapeCartSize = Math.max(0, +settings.vapeCartSize || 0.5);
   settings.vapeReups = cleanReups(settings.vapeReups);
   settings.concReups = cleanReups(settings.concReups);
   settings.sleepEnabled = !!settings.sleepEnabled;
@@ -1862,10 +1876,47 @@ function ratingValue(id){
 // Safe text setter — ignores missing elements so we can remove stat boxes without breaking JS
 function setText(id, txt){ const el = document.getElementById(id); if (el) el.textContent = txt; }
 
-function saveLog(){ chartsDirty = true; if (vault) return queueVaultSave(); localStorage.setItem(KEY, JSON.stringify(log)); idbPut(KEY, log); }
-function saveSettingsObj(){ chartsDirty = true; if (vault) return queueVaultSave(); localStorage.setItem(SETTINGS_K, JSON.stringify(settings)); idbPut(SETTINGS_K, settings); }
-function saveCheckins(){ if (vault) return queueVaultSave(); localStorage.setItem(CHECKIN_K, JSON.stringify(checkins)); idbPut(CHECKIN_K, checkins); }
-function saveStash(){ chartsDirty = true; if (vault) return queueVaultSave(); localStorage.setItem(STASH_K, JSON.stringify(stash)); idbPut(STASH_K, stash); }
+// localStorage throws when full and the old code ignored it: a toke would look
+// logged, then vanish on reload. Every write goes through safeSet now.
+let storageBroken = false;
+function safeSet(key, value){
+  try { localStorage.setItem(key, value); return true; }
+  catch (e){
+    if (!storageBroken) toast("Storage is full \u2014 your last change did not save. Back up now.");
+    storageBroken = true;
+    const el = document.getElementById("storageLine");
+    if (el){ el.textContent = "Storage full. Back up, then clear old data."; el.dataset.pct = 100; }
+    const card = document.getElementById("storageCard");
+    if (card) card.classList.remove("hidden");
+    return false;
+  }
+}
+function fmtBytes(n){
+  if (n == null) return "\u2014";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return Math.round(n/1024) + " KB";
+  return (n/1048576).toFixed(1) + " MB";
+}
+function checkStorage(){
+  const el = document.getElementById("storageLine");
+  if (!el) return;
+  if (!navigator.storage || !navigator.storage.estimate){ el.textContent = ""; return; }
+  navigator.storage.estimate().then(({usage, quota}) => {
+    if (!quota || storageBroken) return;   // a real save failure outranks the estimate
+    const pct = Math.min(100, Math.round(usage / quota * 100));
+    el.textContent = `Using ${fmtBytes(usage)} of ${fmtBytes(quota)} (${pct}%)`
+      + (pct >= 80 ? " \u2014 back up and clear anything you no longer need." : "");
+    el.dataset.pct = pct;
+    el.style.color = pct >= 80 ? "var(--amber)" : "";
+    const card = document.getElementById("storageCard");
+    if (card) card.classList.toggle("hidden", !(pct >= 80 || storageBroken));
+  }).catch(() => {});
+}
+function checkStorageBanner(){ checkStorage(); }
+function saveLog(){ chartsDirty = true; if (vault) return queueVaultSave(); safeSet(KEY, JSON.stringify(log)); idbPut(KEY, log); }
+function saveSettingsObj(){ chartsDirty = true; if (vault) return queueVaultSave(); safeSet(SETTINGS_K, JSON.stringify(settings)); idbPut(SETTINGS_K, settings); }
+function saveCheckins(){ if (vault) return queueVaultSave(); safeSet(CHECKIN_K, JSON.stringify(checkins)); idbPut(CHECKIN_K, checkins); }
+function saveStash(){ chartsDirty = true; if (vault) return queueVaultSave(); safeSet(STASH_K, JSON.stringify(stash)); idbPut(STASH_K, stash); }
 function saveBustups(){ if (vault) return queueVaultSave(); localStorage.setItem(BUSTUP_K, JSON.stringify(bustups)); idbPut(BUSTUP_K, bustups); }
 
 /* ---- IndexedDB durability mirror ----
@@ -5389,11 +5440,37 @@ function renderOtherStash(){
     if (spent > 0) bits.push(`${money(spent)} spent`);
     return bits.length ? bits.join(" · ") : "not counted yet";
   };
+  const cartPct = (settings.vapeCartSize > 0 && vape != null)
+    ? Math.max(0, Math.min(100, Math.round(vape / settings.vapeCartSize * 100))) : null;
   const vDetail = document.getElementById("vapeDetail");
-  if (vDetail) vDetail.textContent = "Vape \u2014 " + detail("vape", vape == null ? 0 : vape);
+  if (vDetail) vDetail.textContent = "Vape \u2014 "
+    + (cartPct != null ? `${cartPct}% of a ${gramsFmt(settings.vapeCartSize)} cart \u00b7 ` : "")
+    + detail("vape", vape == null ? 0 : vape);
   const cDetail = document.getElementById("concDetail");
   if (cDetail) cDetail.textContent = "Concentrate \u2014 " + detail("conc", conc == null ? 0 : conc);
 
+  // What one toke costs you, per pile — the thing prices alone don't tell you.
+  {
+    const perTokeEl = document.getElementById("costPerToke");
+    if (perTokeEl){
+      const flowerG = (typeof stashTotals === "function" ? (stashTotals().effPerG || 0) : 0)
+                      || (+settings.pricePerGram || 0);
+      const flowerPer = flowerG > 0 ? flowerG * (+settings.defaultGramsPerHit || 0.02) : null;
+      const vB = otherBought("vape"),   vS = otherSpent("vape");
+      const cB = otherBought("conc"),   cS = otherSpent("conc");
+      const vapePer = vB > 0 ? (vS / vB) * gphFor("vape") : null;
+      const concPer = cB > 0 ? (cS / cB) * gphFor("conc") : null;
+      const rows = [["Flower", flowerPer], ["Vape", vapePer], ["Concentrate", concPer]]
+        .filter(r => r[1] != null && r[1] > 0);
+      if (rows.length){
+        rows.sort((a,b) => a[1] - b[1]);
+        perTokeEl.textContent = "A toke costs " + rows.map(r => `${r[0]} ${money(r[1])}`).join(" · ")
+          + (rows.length > 1 ? ` — ${rows[0][0].toLowerCase()} is cheapest.` : ".");
+      } else {
+        perTokeEl.textContent = "";
+      }
+    }
+  }
   const moneyEl = document.getElementById("otherMoney");
   if (moneyEl){
     const parts = [];
@@ -5487,6 +5564,7 @@ function deleteOtherReup(kind, at){
 function openOtherStash(){
   document.getElementById("otherVape").value = settings.vapeOnHand == null ? "" : settings.vapeOnHand;
   document.getElementById("otherConc").value = settings.concOnHand == null ? "" : settings.concOnHand;
+  document.getElementById("otherCartSize").value = settings.vapeCartSize || 0.5;
   const el = document.getElementById("otherUsedLine");
   if (el){
     el.textContent = `Used so far: ${gramsFmt(otherKindUsed("vape", settings.vapeAt))} of vape, `
@@ -5501,6 +5579,8 @@ function saveOtherStash(){
   const now = new Date().toISOString();
   if (v !== ""){ settings.vapeOnHand = Math.max(0, +v || 0); settings.vapeAt = now; }
   if (c !== ""){ settings.concOnHand = Math.max(0, +c || 0); settings.concAt = now; }
+  const cs = +document.getElementById("otherCartSize").value;
+  if (cs > 0) settings.vapeCartSize = cs;
   saveSettingsObj();
   closeModal("otherModal");
   renderOtherStash();
@@ -5605,6 +5685,7 @@ function renderAllNow(){
     const ib = document.getElementById("installBtn");
     if (ib) ib.style.display = "";
   }
+  checkStorageBanner();
   renderLimit();
   renderTodayNotes();
   renderOtherStash();
