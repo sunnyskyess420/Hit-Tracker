@@ -5865,7 +5865,8 @@ function runSelfTests(){
       {id:"g3", time:new Date(Date.now() - 1*86400000).toISOString(), amount:0.2, device:"Pipe", size:"Medium", tags:[]}
     ];
     eq("spare = yesterday's unused (1 - 0.2)", Math.round(computeGoalBank()*100)/100, 0.8);
-    log.unshift({id:"g0", time:new Date(Date.now() - 1*86400000 + 3600000).toISOString(), amount:1.0, device:"Pipe", size:"Medium", tags:[]});
+    const yestNoon = new Date(); yestNoon.setDate(yestNoon.getDate()-1); yestNoon.setHours(12,0,0,0);
+    log.unshift({id:"g0", time:yestNoon.toISOString(), amount:1.0, device:"Pipe", size:"Medium", tags:[]});
     eq("spare capped at one day's limit", Math.round(computeGoalBank()*100)/100, 0);
     log.shift();
     settings.goalBankEnabled = false;
