@@ -936,6 +936,7 @@
       <div class="stat"><span class="stat-l">Tokes, last 30 days</span><b id="monthTotal">0</b><small class="stat-d">rolling 30 days</small></div>
       <div class="stat"><span class="stat-l">Tokes yesterday</span><b id="yesterday">0</b><small class="stat-d">calendar day</small></div>
     </div>
+    <div id="weekSummary"></div>
 
     <div class="pat-h">Grams &amp; money</div>
     <div class="grid">
@@ -992,7 +993,15 @@
   <!-- ===== CALENDAR ===== -->
 
 <!-- ===== CHARTS & REPORTS (moved to bottom) ===== -->
-  <div class="card"><h2>30-day trend</h2><canvas id="trendChart"></canvas><div class="chart-note" id="noteTrend"></div></div>
+  <div class="card"><h2>Trend</h2>
+    <div class="chips" id="trendRange" style="margin:0 0 8px">
+      <button class="chip" data-days="7" onclick="setTrendDays(7)">7d</button>
+      <button class="chip active" data-days="14" onclick="setTrendDays(14)">14d</button>
+      <button class="chip" data-days="30" onclick="setTrendDays(30)">30d</button>
+      <button class="chip" data-days="90" onclick="setTrendDays(90)">90d</button>
+    </div>
+    <canvas id="trendChart"></canvas><div class="chart-note" id="noteTrend"></div>
+  </div>
   <div class="card"><h2>Weekly totals — last 12 weeks</h2><canvas id="weeklyChart"></canvas><div class="chart-note" id="noteWeekly"></div></div>
   <div class="chart-row">
     <div class="card"><h2>By hour</h2><canvas id="hourChart"></canvas><div class="chart-note" id="noteHour"></div></div>
@@ -1002,11 +1011,7 @@
     <div class="card"><h2>By device</h2><canvas id="deviceChart"></canvas><div class="chart-note" id="noteDevice"></div></div>
     <div class="card"><h2>By size</h2><canvas id="sizeChart"></canvas><div class="chart-note" id="noteSize"></div></div>
   </div>
-  <!-- 14-day chart kept but lower; it's similar to 30-day so smaller priority -->
-  <div class="card"><h2>Daily usage — last 14 days</h2><canvas id="dailyChart"></canvas><div class="chart-note" id="noteDaily"></div></div>
   <div id="noChartWarn" class="card hidden"><p class="muted" style="font-size:13px">Charts need an internet connection on first load (Chart.js CDN). They'll be cached after.</p></div>
-
-  <div class="card"><h2>Weekly report</h2><div id="weeklyReport"></div></div>
 
 </div><!-- /wrap -->
 
@@ -1102,7 +1107,7 @@
         <button class="secondary" type="button" data-g="7" onclick="setBustupPreset(7)">7g</button>
       </div>
     </div>
-    <p class="tiny">This is the amount the “• Bust up” button logs and marks on your calendar. Change it whenever you like — 1g on a light day, 3g on a heavier one. Bust-ups you already logged keep the amount they were recorded with.</p>
+    <p class="tiny">The amount the Bust up button logs and marks on your calendar — already-logged bust-ups keep their recorded amount.</p>
 
     
 <details class="set-adv">
@@ -1131,7 +1136,7 @@
 <h2 style="font-size:13px;color:var(--muted);margin-top:14px">Stash alert</h2>
     <label>Low-stash warning (grams on hand)</label>
     <input type="number" id="setLowStash" min="0" step="0.1" style="max-width:120px">
-    <p class="tiny">Shows a ⚠️ warning on the stash card when your stash drops below this amount. Set to 0 to disable.</p>
+    <p class="tiny">Set to 0 to disable.</p>
 
     
 <h2 style="font-size:13px;color:var(--muted);margin-top:14px">Cost</h2>
@@ -1152,7 +1157,6 @@
       <div><label>Medium</label><input type="number" id="costMedium" step="0.01" min="0"></div>
       <div><label>Large</label><input type="number" id="costLarge" step="0.01" min="0"></div>
     </div>
-    <p class="tiny">Per-toke cost override can be set when logging.</p>
 
         </div>
     <div class="set-pane" id="pane-habits" role="tabpanel" aria-labelledby="tab-habits" data-pane="habits">
@@ -3653,35 +3657,32 @@ function topIndex(values){
   values.forEach((v,i) => { if (v > values[bi]) bi = i; });
   return values[bi] > 0 ? bi : -1;
 }
+// Trend chart range (days). Chips above the canvas call setTrendDays().
+let trendDays = 14;
+function setTrendDays(d){
+  trendDays = d;
+  document.querySelectorAll("#trendRange .chip").forEach(c =>
+    c.classList.toggle("active", +c.dataset.days === d));
+  renderCharts();
+}
 function renderCharts(){
   if (!window.Chart){ document.getElementById("noChartWarn").classList.remove("hidden"); return; }
   const isGrams = usingGrams();
   const decimal = isGrams;
   const fmt = v => isGrams ? gramsFmt(v) : tokeWord(v);
   const sum = arr => arr.reduce((a,b)=>a+b,0);
-  // 14-day
+  // Trend — one line chart, range switched by the chips above it (7/14/30/90d)
+  const td = trendDays;
   if (isGrams){
-    const g14=gramsByDay(14);
-    makeLineChart("dailyChart",g14.labels,g14.grams,"#4caf50","Grams",true);
-    const t=sum(g14.grams), bi=topIndex(g14.grams);
-    setNote("noteDaily", t ? `${gramsFmt(t)} over 14 days (${gramsFmt(t/14)} a day)` + (bi>=0?` · biggest day ${g14.labels[bi]} at ${gramsFmt(g14.grams[bi])}`:"") : "Nothing logged in the last 14 days.");
+    const g=gramsByDay(td);
+    makeLineChart("trendChart",g.labels,g.grams,"#42a5f5","Grams",true);
+    const t=sum(g.grams), bi=topIndex(g.grams);
+    setNote("noteTrend", t ? `${gramsFmt(t)} over ${td} days (${gramsFmt(t/td)} a day)` + (bi>=0?` · biggest day ${g.labels[bi]} at ${gramsFmt(g.grams[bi])}`:"") : `Nothing logged in the last ${td} days.`);
   } else {
-    const d14=countByDay(14);
-    makeLineChart("dailyChart",d14.labels,d14.counts,"#4caf50","Tokes",false);
-    const t=sum(d14.counts), bi=topIndex(d14.counts);
-    setNote("noteDaily", t ? `${tokeWord(t)} over 14 days (${(t/14).toFixed(1)} a day)` + (bi>=0?` · biggest day ${d14.labels[bi]} at ${fmtTokes(d14.counts[bi])}`:"") : "Nothing logged in the last 14 days.");
-  }
-  // 30-day trend
-  if (isGrams){
-    const g30=gramsByDay(30);
-    makeLineChart("trendChart",g30.labels,g30.grams,"#42a5f5","Grams",true);
-    const t=sum(g30.grams), bi=topIndex(g30.grams);
-    setNote("noteTrend", t ? `${gramsFmt(t)} over 30 days` + (bi>=0?` · biggest day ${g30.labels[bi]} at ${gramsFmt(g30.grams[bi])}`:"") : "Nothing logged in the last 30 days.");
-  } else {
-    const d30=countByDay(30);
-    makeLineChart("trendChart",d30.labels,d30.counts,"#42a5f5","Tokes",false);
-    const t=sum(d30.counts), bi=topIndex(d30.counts);
-    setNote("noteTrend", t ? `${tokeWord(t)} over 30 days` + (bi>=0?` · biggest day ${d30.labels[bi]} at ${fmtTokes(d30.counts[bi])}`:"") : "Nothing logged in the last 30 days.");
+    const d=countByDay(td);
+    makeLineChart("trendChart",d.labels,d.counts,"#42a5f5","Tokes",false);
+    const t=sum(d.counts), bi=topIndex(d.counts);
+    setNote("noteTrend", t ? `${tokeWord(t)} over ${td} days (${(t/td).toFixed(1)} a day)` + (bi>=0?` · biggest day ${d.labels[bi]} at ${fmtTokes(d.counts[bi])}`:"") : `Nothing logged in the last ${td} days.`);
   }
   // weekly totals last 12 weeks
   const wLabels=[], wData=[];
@@ -3739,9 +3740,11 @@ function renderCharts(){
 }
 
 /* ===================================================================
-   11. WEEKLY REPORT (neutral, factual)
+   11. WEEK SUMMARY — folded into Patterns → Activity (was its own card)
    =================================================================== */
-function renderWeeklyReport(){
+function renderWeekSummary(){
+  const el = document.getElementById("weekSummary");
+  if (!el) return;
   const isGrams = usingGrams();
   const ws=startOfWeek(new Date());
   const prevStart=new Date(ws); prevStart.setDate(prevStart.getDate()-7);
@@ -3767,17 +3770,12 @@ function renderWeeklyReport(){
       changeTxt = `You logged ${Math.abs(pct)}% ${dir} tokes this week (${tokeWord(twHits)}) versus last week (${tokeWord(lwHits)}).`;
     }
   }
-  let costTxt = "";
+  let html = `<p style="font-size:13px;margin:0 0 4px">${esc(changeTxt)}</p>`;
   if (twCost>0 || lwCost>0){
     const d=twCost-lwCost;
-    costTxt = `<div class="tiny" style="margin-top:6px">Estimated spend: ${money(twCost)} this week vs ${money(lwCost)} last week (${d>=0?"+":""}${money(d)}).</div>`;
+    html += `<div class="tiny" style="margin-top:2px">Estimated spend: ${money(twCost)} this week vs ${money(lwCost)} last week (${d>=0?"+":""}${money(d)}).</div>`;
   }
-  // average gap this week
-  const times=thisWeek.map(x=>new Date(x.time).getTime()).sort((a,b)=>a-b);
-  let avgGap=null;
-  if (times.length>1){ let s=0,n=0; for(let i=1;i<times.length;i++) for(const seg of awakeSegments(times[i-1], times[i])){ s+=seg.awake; n++; } avgGap=n?s/n:null; }
-  const gapTxt = avgGap!=null ? `<div class="tiny">Average gap between tokes this week: ${fmtDuration(avgGap)}. • ${tokeWord(twHits)} this week.</div>` : "";
-  document.getElementById("weeklyReport").innerHTML = `<p style="font-size:14px;margin:0 0 4px">${esc(changeTxt)}</p>${costTxt}${gapTxt}<p class="tiny" style="margin-top:8px">Factual summary only — no judgment.</p>`;
+  el.innerHTML = html;
 }
 
 /* ===================================================================
@@ -5612,7 +5610,7 @@ function renderAll(){
 
   calRender();
   renderCharts();
-  renderWeeklyReport();
+  renderWeekSummary();
   renderInsights();
   renderCorrelations();
   populateFilters();
