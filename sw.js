@@ -1,7 +1,6 @@
 // Service Worker for Sunnys Tokes Tracker - offline-first PWA
-const CACHE_NAME = 'sunnys-tokes-tracker-v7';
+const CACHE_NAME = 'sunnys-tokes-tracker-v8';
 const ASSETS = [
-  './',
   './index.html',
   './hit-tracker.html',
   './chart.umd.min.js',
