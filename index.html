@@ -631,7 +631,7 @@
     <h2>Storage</h2>
     <p class="tiny" id="storageLine" style="margin:0"></p>
     <div class="row" style="margin-top:8px">
-      <button class="secondary" onclick="openSettings();showSettingsPane('privacy',true)">Data &amp; backup \u2192</button>
+      <button class="secondary" onclick="openSettings();showSettingsPane('privacy',true);renderTrashList()">Data &amp; backup \u2192</button>
     </div>
   </div>
 
@@ -833,7 +833,7 @@
     <div id="entries"></div>
 
     <div class="row">
-      <button class="secondary" onclick="openSettings();showSettingsPane('privacy',true)">Data &amp; backup →</button>
+      <button class="secondary" onclick="openSettings();showSettingsPane('privacy',true);renderTrashList()">Data &amp; backup →</button>
     </div>
     <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)">
   </div>
@@ -1061,7 +1061,7 @@
         <button class="set-tab" id="tab-logging" role="tab" data-pane="logging" aria-selected="true" aria-controls="pane-logging" onclick="showSettingsPane('logging',true)">Logging</button>
         <button class="set-tab" id="tab-stash" role="tab" data-pane="stash" aria-selected="false" aria-controls="pane-stash" onclick="showSettingsPane('stash',true)">Stash &amp; money</button>
         <button class="set-tab" id="tab-habits" role="tab" data-pane="habits" aria-selected="false" aria-controls="pane-habits" onclick="showSettingsPane('habits',true)">Habits</button>
-        <button class="set-tab" id="tab-privacy" role="tab" data-pane="privacy" aria-selected="false" aria-controls="pane-privacy" onclick="showSettingsPane('privacy',true)">Privacy &amp; data</button>
+        <button class="set-tab" id="tab-privacy" role="tab" data-pane="privacy" aria-selected="false" aria-controls="pane-privacy" onclick="showSettingsPane('privacy',true);renderTrashList()">Privacy &amp; data</button>
       </div>
     </div>
 
@@ -1234,6 +1234,12 @@
     <div class="row">
       <button class="secondary" id="installBtn" style="display:none" onclick="promptInstall()">Install app</button>
       <button class="secondary" onclick="showInstallHelp()">How to install</button>
+    </div>
+    <h2 style="font-size:13px;color:var(--muted);margin-top:14px">Recently deleted</h2>
+    <p class="tiny">Anything you delete is kept here until you restore it or empty it. The last 20 items only.</p>
+    <div id="trashList"></div>
+    <div class="row">
+      <button class="secondary" onclick="emptyTrash()">Empty trash</button>
     </div>
     <p class="tiny" style="margin-top:14px">Clearing removes every toke, stash entry and check-in from this browser. It cannot be undone — save a backup first.</p>
     <div class="row">
@@ -1491,6 +1497,7 @@ function defaultSettings(){
     concOnHand: null,      // grams of concentrate counted
     concAt: null,
     concReups: [],
+    trash: [],              // last 20 deletions, restorable from Settings
     vapeCartSize: 0.5,      // grams in a full cart, so "how full is it" can be shown
     sleepEnabled: false,    // exclude a nightly window from gap averages
     sleepStart: "01:00",    // "HH:MM" local
@@ -1737,6 +1744,8 @@ function loadAll(){
   settings.concAt = settings.concAt && !isNaN(+new Date(settings.concAt)) ? settings.concAt : null;
   const cleanReups = a => Array.isArray(a) ? a.filter(r => r && !isNaN(+new Date(r.at)) && +r.g > 0)
       .map(r => ({at:r.at, g:+r.g, price:Math.max(0, +r.price || 0)})) : [];
+  if (!Array.isArray(settings.trash)) settings.trash = [];
+  settings.trash = settings.trash.filter(function(t){ return t && t.entry && typeof t.kind === "string"; }).slice(0, 20);
   settings.vapeCartSize = Math.max(0, +settings.vapeCartSize || 0.5);
   settings.vapeReups = cleanReups(settings.vapeReups);
   settings.concReups = cleanReups(settings.concReups);
@@ -2364,11 +2373,75 @@ function undoLast(){
   if (!log.length){ toast("Nothing to undo"); return; }
   log.pop(); saveLog(); vib(8); renderAll(); toast("Undid last toke");
 }
+/* Deletions used to live only in a toast: once it faded the entry was gone.
+   Everything deleted lands here so it can be restored days later. */
+function pushTrash(kind, entry){
+  if (!Array.isArray(settings.trash)) settings.trash = [];
+  settings.trash.unshift({ kind: kind, at: new Date().toISOString(), entry: entry });
+  if (settings.trash.length > 20) settings.trash.length = 20;
+  saveSettingsObj();
+  renderTrashList();
+}
+function trashLabel(t){
+  var e = t.entry || {};
+  if (t.kind === "toke"){
+    var when = e.time ? new Date(e.time) : null;
+    var day = when ? when.toLocaleDateString("en-US",{month:"short",day:"numeric"}) + " " + fmtClock(when) : "unknown time";
+    return day + " \u00b7 " + (e.device || "toke") + " \u00b7 " + gramsFmt(+(e.amount||0));
+  }
+  if (t.kind === "stash"){
+    var g = +(e.amount||0);
+    var kindName = e.type === "gift" ? "Gift" : e.type === "give" ? "Giveaway" : "Buy";
+    return kindName + " \u00b7 " + gramsFmt(g) + (e.price ? " \u00b7 " + money(+e.price) : "");
+  }
+  if (t.kind === "bustup"){
+    var d = e.date ? new Date(e.date) : null;
+    return (d ? d.toLocaleDateString("en-US",{month:"short",day:"numeric"}) : "bust-up") + " \u00b7 " + gramsFmt(+(e.amount||0));
+  }
+  return "entry";
+}
+function renderTrashList(){
+  var box = document.getElementById("trashList");
+  if (!box) return;
+  var list = Array.isArray(settings.trash) ? settings.trash : [];
+  if (!list.length){ box.innerHTML = '<p class="tiny" style="margin:0">Nothing deleted recently.</p>'; return; }
+  box.innerHTML = list.map(function(t,i){
+    var when = new Date(t.at).toLocaleDateString("en-US",{month:"short",day:"numeric"});
+    return '<div class="row" style="align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px">'
+      + '<span class="tiny" style="margin:0">' + trashLabel(t)
+      + '<br><span style="opacity:.6">' + t.kind + " \u00b7 " + when + '</span></span>'
+      + '<button class="secondary" style="flex:0 0 auto" onclick="restoreTrash(' + i + ')">Restore</button></div>';
+  }).join("");
+}
+function restoreTrash(i){
+  var list = Array.isArray(settings.trash) ? settings.trash : [];
+  var t = list[i];
+  if (!t){ toast("Nothing to restore"); return; }
+  if (t.kind === "toke"){
+    if (log.some(function(x){ return String(x.id) === String(t.entry.id); })){ toast("That toke is already back"); return; }
+    log.push(t.entry); log.sort(function(a,b){ return new Date(a.time) - new Date(b.time); }); saveLog();
+  } else if (t.kind === "stash"){
+    if (stash.some(function(x){ return String(x.id) === String(t.entry.id); })){ toast("That stash entry is already back"); return; }
+    stash.push(t.entry); stash.sort(function(a,b){ return new Date(a.date) - new Date(b.date); }); saveStash();
+  } else if (t.kind === "bustup"){
+    if (bustups.some(function(x){ return String(x.id) === String(t.entry.id); })){ toast("That bust-up is already back"); return; }
+    bustups.push(t.entry); saveBustups();
+  }
+  list.splice(i,1); saveSettingsObj();
+  renderAll(); refreshOpenDay(); renderTrashList();
+  toast("Restored");
+}
+function emptyTrash(){
+  if (!Array.isArray(settings.trash) || !settings.trash.length){ toast("Trash is already empty"); return; }
+  if (!confirm("Empty the trash? Those entries cannot be restored afterwards.")) return;
+  settings.trash = []; saveSettingsObj(); renderTrashList(); toast("Trash emptied");
+}
 function deleteEntry(id){
   const idx = log.findIndex(x => String(x.id) === String(id));
   if (idx < 0) return;
   const removed = log[idx];
   log.splice(idx, 1);
+  pushTrash("toke", removed);
   saveLog(); renderAll();
   refreshOpenDay();
   toast("Toke deleted", { label:"Undo", fn:()=>{
@@ -3040,6 +3113,7 @@ function deleteStashEntry(id){
   if (idx < 0) return;
   const removed = stash[idx];
   stash.splice(idx, 1);
+  pushTrash("stash", removed);
   saveStash(); renderStashList(); renderStash(); calRender();
   toast("Stash entry deleted", { label:"Undo", fn:()=>{
     stash.splice(Math.min(idx, stash.length), 0, removed);
@@ -3338,6 +3412,7 @@ function deleteBustup(id){
   if (idx < 0) return;
   const removed = bustups[idx];
   bustups.splice(idx, 1);
+  pushTrash("bustup", removed);
   saveBustups();
   renderAll(); refreshOpenDay();
   toast("Bust-up deleted", { label:"Undo", fn:()=>{
@@ -5809,6 +5884,21 @@ function runSelfTests(){
     eq("gramsFmt(0.02)", gramsFmt(0.02), "0.02g");
     eq("gramsFmt(null)", gramsFmt(null), "\u2014");
     eq("money(1.5)", money(1.5), "$1.50");
+
+    // Trash: a delete must stay recoverable, and must not come back twice.
+    const tSaved = JSON.stringify(settings.trash || []);
+    settings.trash = [];
+    const tLog = log.slice();
+    log = [{id:"trash-1", time:new Date().toISOString(), amount:0.1, device:"Pipe", size:"Medium", tags:[]}];
+    deleteEntry("trash-1");
+    ok("delete moves the toke to trash", (settings.trash||[]).length === 1 && log.length === 0, settings.trash);
+    ok("trash keeps the original entry", (settings.trash||[{}])[0].entry.id === "trash-1", settings.trash[0]);
+    restoreTrash(0);
+    ok("restore puts it back", log.length === 1 && log[0].id === "trash-1" && (settings.trash||[]).length === 0, log);
+    settings.trash = [{kind:"toke", at:new Date().toISOString(), entry:{id:"trash-1", time:new Date().toISOString(), amount:0.1}}];
+    restoreTrash(0);
+    ok("restore refuses a duplicate", log.filter(function(x){ return x.id === "trash-1"; }).length === 1, log);
+    log = tLog; settings.trash = JSON.parse(tSaved); renderTrashList();
 
     eq("clampBustupGrams(0)", clampBustupGrams(0), 2);
     eq("clampBustupGrams(0.05)", clampBustupGrams(0.05), 0.1);
