@@ -464,6 +464,17 @@
     --hair:rgba(255,230,190,.10);
     --shadow:0 14px 30px -14px rgba(0,0,0,.8);
   }
+  /* Bubblegum: dark plum base so the pink buttons stay readable at night. */
+  html[data-theme="bubblegum"]{
+    --bg:#1a0f17; --surface:#241420; --surface2:#311b2b;
+    --border:#4a2740; --border2:#6b3a5c;
+    --text:#ffe9f4; --muted:#d9aec8; --muted2:#ab7c99;
+    --green:#c2185b; --green-bright:#ff6fa8; --amber:#ffd166; --red:#e6395f; --blue:#c9a0ff;
+    --btn-a:#e0407e; --btn-b:#9d1f55;
+    --glow-a:rgba(255,111,168,.24); --glow-b:rgba(201,160,255,.18);
+    --hair:rgba(255,220,240,.10);
+    --shadow:0 14px 32px -14px rgba(45,0,24,.85);
+  }
 
   /* ambient light behind the leaf texture */
   body{
@@ -509,7 +520,7 @@
   .set-tab[aria-selected="true"]{background:linear-gradient(180deg, var(--btn-a), var(--btn-b)); border-color:var(--green-bright); color:#fff}
 
   /* palette picker */
-  .theme-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 0 6px}
+  .theme-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;padding:2px 0 6px}
   .theme-swatch{display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 6px;border-radius:12px;
     background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-size:12px;font-weight:600;
     font-family:inherit;cursor:pointer}
@@ -518,6 +529,7 @@
   .sw-neon{background:radial-gradient(circle at 32% 26%, #4ade80, #0b0f14 74%), linear-gradient(160deg,#a78bfa,#0b0f14)}
   .sw-earthy{background:radial-gradient(circle at 32% 26%, #d99a4e, #1d1710 74%)}
   .sw-groovy{background:radial-gradient(circle at 32% 26%, #f5a524, #241a0d 72%), linear-gradient(160deg,#c084fc,#1a1206)}
+  .sw-bubblegum{background:radial-gradient(circle at 32% 26%, #ff8fc0, #241420 74%), linear-gradient(160deg,#ff6fa8,#c9a0ff)}
 
   /* palette-aware surfaces that were hard-coded before */
   :root{
@@ -531,6 +543,10 @@
   html[data-theme="groovy"]{
     --bust-a:#5a3a1a; --bust-b:#3d2711; --bust-line:#77501f;
     --reup-a:#5b3585; --reup-b:#3b2159; --reup-line:#7a4fae;
+  }
+  html[data-theme="bubblegum"]{
+    --bust-a:#6d3a52; --bust-b:#4a2436; --bust-line:#8f4f6d;
+    --reup-a:#5c3a86; --reup-b:#3d2459; --reup-line:#7c53ab;
   }
   .bustup-btn{background:linear-gradient(180deg,var(--bust-a),var(--bust-b)); border-color:var(--bust-line)}
   .reup-btn{background:linear-gradient(180deg,var(--reup-a),var(--reup-b)); border-color:var(--reup-line)}
@@ -1196,6 +1212,7 @@
           <button class="theme-swatch" data-theme-opt="neon" onclick="setTheme('neon')"><span class="sw sw-neon"></span>Neon</button>
           <button class="theme-swatch" data-theme-opt="earthy" onclick="setTheme('earthy')"><span class="sw sw-earthy"></span>Earthy</button>
           <button class="theme-swatch" data-theme-opt="groovy" onclick="setTheme('groovy')"><span class="sw sw-groovy"></span>Groovy</button>
+          <button class="theme-swatch" data-theme-opt="bubblegum" onclick="setTheme('bubblegum')"><span class="sw sw-bubblegum"></span>Bubblegum</button>
         </div>
       </details>
 <h2 style="font-size:13px;color:var(--muted);margin-top:14px">Privacy & security</h2>
@@ -1617,7 +1634,7 @@ function applyState(state){
   settings.lowStashThreshold = +settings.lowStashThreshold || 7;
   settings.bustupGrams = clampBustupGrams(settings.bustupGrams);
   settings.monthlyBudget = Math.max(0, +settings.monthlyBudget || 0);
-  settings.theme = ["neon","earthy","groovy"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
+  settings.theme = ["neon","earthy","groovy","bubblegum"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
   const fix = settings.inventoryFix;
   settings.inventoryFix = (fix && typeof fix === "object"
       && !isNaN(+fix.total) && !isNaN(+fix.ground) && +fix.total >= 0 && +fix.ground >= 0)
@@ -1728,7 +1745,7 @@ function loadAll(){
   settings.lowStashThreshold = +settings.lowStashThreshold || 7;
   settings.bustupGrams = clampBustupGrams(settings.bustupGrams);
   settings.monthlyBudget = Math.max(0, +settings.monthlyBudget || 0);
-  settings.theme = ["neon","earthy","groovy"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
+  settings.theme = ["neon","earthy","groovy","bubblegum"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
   const fix = settings.inventoryFix;
   settings.inventoryFix = (fix && typeof fix === "object"
       && !isNaN(+fix.total) && !isNaN(+fix.ground) && +fix.total >= 0 && +fix.ground >= 0)
@@ -2087,12 +2104,19 @@ function fmtDuration(ms){
 }
 function curSym(){ return CURRENCY_SYM[settings.currency] || "$"; }
 // ---- Appearance ----
+function updateThemeColor(){
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  if (bg) meta.setAttribute("content", bg);
+}
 function applyTheme(){
-  const t = ["neon","earthy","groovy"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
+  const t = ["neon","earthy","groovy","bubblegum"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
   document.documentElement.setAttribute("data-theme", t);
+  updateThemeColor();
 }
 function setTheme(t){
-  if (["neon","earthy","groovy"].indexOf(t) < 0) return;
+  if (["neon","earthy","groovy","bubblegum"].indexOf(t) < 0) return;
   settings.theme = t;
   saveSettingsObj();
   applyTheme();
@@ -5177,7 +5201,7 @@ function sanitizeImportedSettings(s){
         .map(([d, v]) => [d.slice(0, 40), +v]))
     : {};
   s.monthlyBudget = Math.max(0, Math.min(100000, +s.monthlyBudget || 0));
-  s.theme = ["neon","earthy","groovy"].indexOf(s.theme) >= 0 ? s.theme : "neon";
+  s.theme = ["neon","earthy","groovy","bubblegum"].indexOf(s.theme) >= 0 ? s.theme : "neon";
   s.inventoryFix = (s.inventoryFix && typeof s.inventoryFix === "object"
       && !isNaN(+s.inventoryFix.total) && !isNaN(+s.inventoryFix.ground))
     ? { at: isNaN(+new Date(s.inventoryFix.at)) ? new Date().toISOString() : s.inventoryFix.at,
