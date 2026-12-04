@@ -680,6 +680,12 @@
       <button class="secondary" style="margin-top:8px;width:100%;background:var(--green);color:#fff;font-weight:700" onclick="exportJSON()">Back up now</button>
     </div>
 
+    <!-- Ground-low nudge (whole nugs but nothing ground) — top of app so it's seen before logging -->
+    <div id="groundNudge" style="display:none;margin-bottom:10px;padding:10px;background:var(--surface2);border-left:4px solid var(--green-bright);border-radius:6px;font-size:13px;color:var(--text)">
+      <div id="groundNudgeText"></div>
+      <button class="secondary" id="groundNudgeBtn" style="margin-top:8px;width:100%;background:var(--green);color:#fff;font-weight:700" onclick="bustUp('')">Bust up</button>
+    </div>
+
   <!-- ===== LOG CARD ===== -->
 <div class="card">
     <button id="logButton">Take a Toke</button>
@@ -928,11 +934,6 @@
         <button class="secondary" onclick="openCount()">Count it</button>
         <button class="secondary" onclick="dismissWeighNudge()">Not now</button>
       </div>
-    </div>
-
-    <div id="groundNudge" style="display:none;margin-top:8px;padding:10px;background:var(--surface2);border-left:4px solid var(--green-bright);border-radius:6px;font-size:13px;color:var(--text)">
-      <div id="groundNudgeText"></div>
-      <button class="secondary" id="groundNudgeBtn" style="margin-top:8px;width:100%;background:var(--green);color:#fff;font-weight:700" onclick="bustUp('')">Bust up</button>
     </div>
 
     <!-- Clear breakdown of the math -->
