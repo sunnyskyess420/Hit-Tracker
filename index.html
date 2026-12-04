@@ -810,6 +810,20 @@
     </div>
     <div class="cal-caption">Big number = tokes that day · colour = grams used</div>
     <div class="cal-month-total" id="calMonthTotal"></div>
+
+    <!-- Bust up / Reup — they mark days on this calendar, so they live here -->
+    <div class="row">
+      <!-- Bust up — your X on the calendar (amount comes from Settings → Bust-up) -->
+      <button class="bustup-btn" id="bustupBtn" onclick="bustUp('')">
+        <svg class="btn-ico" aria-hidden="true"><use href="#ico-grind"/></svg>
+        <span id="bustupLabel">Bust up</span>
+      </button>
+      <!-- Reup — marks the calendar when you restock -->
+      <button class="reup-btn" onclick="openStash()">
+        <svg class="btn-ico" aria-hidden="true"><use href="#ico-reup"/></svg>
+        <span>Reup</span>
+      </button>
+    </div>
   </div>
 
   <!-- ===== ENTRIES ===== -->
@@ -931,26 +945,6 @@
       <button class="gph-btn" onclick="adjustGph(0.01)" aria-label="Increase grams per toke by 0.01" title="+0.01">+</button>
     </div>
     <p class="tiny" id="gphNote" style="margin-top:4px"></p>
-
-    <!-- Bust up / Reup — grinding and restocking live with the stash numbers -->
-    <div class="row">
-      <!-- Bust up — your X on the calendar (amount comes from Settings → Bust-up) -->
-      <button class="bustup-btn" id="bustupBtn" onclick="bustUp('')">
-        <svg class="btn-ico" aria-hidden="true"><use href="#ico-grind"/></svg>
-        <span id="bustupLabel">Bust up</span>
-      </button>
-      <!-- Reup — marks the calendar when you restock -->
-      <button class="reup-btn" onclick="openStash()">
-        <svg class="btn-ico" aria-hidden="true"><use href="#ico-reup"/></svg>
-        <span>Reup</span>
-      </button>
-    </div>
-
-    <div class="row">
-      <button class="secondary" onclick="openStash()">Manage stash</button>
-      <button class="secondary" onclick="openGiveaway()">Give away / sell</button>
-      <button class="secondary" onclick="openCount()">Count it</button>
-    </div>
   </div>
 
 <div class="card">
@@ -1188,6 +1182,12 @@
       <div><label>Large</label><input type="number" id="costLarge" step="0.01" min="0"></div>
     </div>
 
+    <h2 style="font-size:13px;color:var(--muted);margin-top:14px">Stash actions</h2>
+    <div class="row">
+      <button class="secondary" onclick="openStash()">Manage stash</button>
+      <button class="secondary" onclick="openGiveaway()">Give away / sell</button>
+      <button class="secondary" onclick="openCount()">Count it</button>
+    </div>
         </div>
     <div class="set-pane" id="pane-habits" role="tabpanel" aria-labelledby="tab-habits" data-pane="habits">
       <p class="tiny pane-intro">Optional break tracking and a nudge to check in.</p>
