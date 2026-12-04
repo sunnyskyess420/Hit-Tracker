@@ -1109,14 +1109,14 @@
 
     
     <h2 style="font-size:13px;color:var(--muted);margin-top:14px">Sleep window</h2>
-    <label>Ignore overnight hours in gap averages</label>
+    <label>Sleep window (gap averages + day boundary)</label>
     <select id="setSleepOn"><option value="0">Off</option><option value="1">On</option></select>
     <div class="chart-row" style="margin-top:6px">
       <div><label>Asleep from</label><input type="time" id="setSleepStart" value="01:00" onchange="sleepTouched()"></div>
       <div><label>Awake at</label><input type="time" id="setSleepEnd" value="10:00" onchange="sleepTouched()"></div>
     </div>
     <p class="tiny" id="sleepPreview" style="margin-top:6px"></p>
-    <p class="tiny">Time inside this window is skipped by "Since last", "Longest gap" and the average gap between tokes, so a normal night doesn't read as a nine-hour break. Your tokes are never changed.</p>
+    <p class="tiny">Time inside this window is skipped by "Since last", "Longest gap" and the average gap between tokes, so a normal night doesn't read as a nine-hour break. Your tokes are never changed. The day also ends at "Asleep from" instead of midnight — a 12:30am toke counts toward the day that's ending, and your daily limit resets at that time.</p>
 
     <details class="set-adv">
       <summary>Per-device grams per toke <span class="tiny">— optional</span></summary>
@@ -2036,8 +2036,16 @@ function maybeAutoBackup(){
 /* ===================================================================
    4. UTILITIES
    =================================================================== */
-function dayKey(d){ const x=new Date(d); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; }
+function dayKey(d){ const x=new Date(d); const bd=dayBoundaryMin(); if (bd!=null && x.getHours()*60+x.getMinutes()<bd) x.setDate(x.getDate()-1); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; }
 function addDaysAgo(n){ const d=new Date(); d.setDate(d.getDate()-n); return dayKey(d); }
+// Minutes-into-day when the tracker day flips; null = midnight (feature off).
+// Uses "Asleep from": times before it belong to the previous tracker day,
+// so a 12:30am toke counts toward the day that's ending, not the new one.
+function dayBoundaryMin(){
+  if (!settings.sleepEnabled) return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(settings.sleepStart || ""));
+  return m ? (+m[1]) * 60 + (+m[2]) : null;
+}
 // Sleep window as minutes-into-day; null when off or invalid.
 function sleepCfg(){
   if (!settings.sleepEnabled) return null;
@@ -6141,6 +6149,13 @@ function runSelfTests(){
     eq("sleep hours excluded from a gap", Math.round(activeMs(base.getTime(), after.getTime()) / 3600000), 1);
     settings.sleepEnabled = false;
     eq("no window means the full gap", Math.round(activeMs(base.getTime(), after.getTime()) / 3600000), 10);
+    // Day boundary follows "Asleep from": earlier times belong to the day that's ending.
+    settings.sleepEnabled = true; settings.sleepStart = "01:00"; settings.sleepEnd = "10:00";
+    eq("00:30am counts as the previous day", dayKey(new Date(2026,11,3,0,30)), "2026-12-02");
+    eq("01:30am starts the new day", dayKey(new Date(2026,11,3,1,30)), "2026-12-03");
+    eq("noon is unaffected", dayKey(new Date(2026,11,3,12,0)), "2026-12-03");
+    settings.sleepEnabled = false;
+    eq("feature off = midnight boundary", dayKey(new Date(2026,11,3,0,30)), "2026-12-03");
     settings.sleepEnabled = true;
 
     // Toke counts follow weight: a 0.5g joint is ~25 tokes, not 1.
