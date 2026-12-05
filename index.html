@@ -720,8 +720,7 @@
         </div>
       </div>
       <div class="grid" style="margin-top:8px">
-        <div class="stat"><span class="stat-l">Left today</span><b id="todayLeft">—</b><small class="stat-d" id="todayLeftNote">of your daily limit</small></div>
-        <div class="stat"><span class="stat-l">Used today</span><b id="todayUsed">0</b><small class="stat-d" id="todayUsedNote">—</small></div>
+        <div class="stat"><span class="stat-l">Ground (ready)</span><b id="stashGround">—</b><small class="stat-d">smoke this first</small></div>
       </div>
     </div>
 
@@ -916,7 +915,8 @@
     <div class="grid">
       <div class="stat"><span class="stat-l">On hand</span><b id="stashGrams">—</b><small class="stat-d" id="stashLasts">nothing tracked yet</small></div>
       <div class="stat"><span class="stat-l">Nugs (whole)</span><b id="stashNugs">—</b><small class="stat-d">not ground yet</small></div>
-      <div class="stat"><span class="stat-l">Ground (ready)</span><b id="stashGround">—</b><small class="stat-d">smoke this first</small></div>
+      <div class="stat"><span class="stat-l">Left today</span><b id="todayLeft">—</b><small class="stat-d" id="todayLeftNote">of your daily limit</small></div>
+      <div class="stat"><span class="stat-l">Used today</span><b id="todayUsed">0</b><small class="stat-d" id="todayUsedNote">—</small></div>
       <div class="stat"><span class="stat-l">Tokes remaining</span><b id="stashHitsLeft">—</b><small class="stat-d">at your grams per toke</small></div>
       <div class="stat"><span class="stat-l">Effective $/g</span><b id="stashPricePerG">—</b><small class="stat-d">what you actually paid</small></div>
       <div class="stat"><span class="stat-l">Total spent</span><b id="stashSpent">—</b><small class="stat-d">all reups</small></div>
@@ -2865,10 +2865,12 @@ function stashBreakdown(){
   events.sort((a,b) => (a.t - b.t) || (a.order - b.order));
 
   let nugs = 0, ground = 0, fromGround = 0, shortfall = 0;
+  let shortfallAt = 0, lastGroundAt = 0;   // for the nudge: is the gap already answered?
   events.forEach(e => {
     if (e.kind === "count"){
       ground = e.ground;
       nugs = Math.max(0, e.total - e.ground);
+      lastGroundAt = Math.max(lastGroundAt, e.t);
       return;
     }
     if (e.kind === "buy"){ nugs += e.amt; return; }
@@ -2876,6 +2878,7 @@ function stashBreakdown(){
     if (e.kind === "bust"){
       nugs -= Math.min(nugs, e.amt);   // move whole flower into the grinder
       ground += e.amt;                 // trust the batch you actually ground
+      lastGroundAt = Math.max(lastGroundAt, e.t);
       return;
     }
     // Tokes only ever come out of the grinder. You cannot smoke a whole nug,
@@ -2883,13 +2886,13 @@ function stashBreakdown(){
     // not permission to help yourself from the jar.
     const g = Math.min(ground, e.amt);
     ground -= g; fromGround += g;
-    if (e.amt - g > 0) shortfall += e.amt - g;
+    if (e.amt - g > 0){ shortfall += e.amt - g; shortfallAt = e.t; }
   });
 
   const nugsOnHand = Math.max(0, nugs);
   const groundReady = Math.max(0, ground);
   return { acquired: t.bought, given: t.given, net: t.net, busted, smoked,
-           smokedFromGround: fromGround, smokedFromNugs: 0, shortfall,
+           smokedFromGround: fromGround, smokedFromNugs: 0, shortfall, shortfallAt, lastGroundAt,
            nugsOnHand, groundReady, totalOnHand: nugsOnHand + groundReady, spent: t.spent };
 }
 // Estimated tokes remaining at default grams-per-toke
@@ -3035,7 +3038,11 @@ function renderStash(){
     const gph = +settings.defaultGramsPerHit || 0.02;
     const almostOut = b.groundReady < gph * 3;
     const tracking = stash.length > 0 || bustups.length > 0;
-    if (tracking && b.shortfall > 0.02){
+    // Only nag about missing grind if the unexplained tokes are NEWER than the
+    // last bust-up/count — once you've answered with a grind, old gaps stay quiet
+    // (Count it remains the fix for truly wrong history).
+    const unexplained = b.shortfall > 0.02 && b.shortfallAt > b.lastGroundAt;
+    if (tracking && unexplained){
       // Missing ground beats "running low" — say the real thing.
       const txt = `<b>${gramsFmt(b.shortfall)} of tokes has no grind logged before it.</b>`
         + (b.nugsOnHand > 0.05 ? ` You have ${gramsFmt(b.nugsOnHand)} in whole buds.` : "")
@@ -6040,6 +6047,13 @@ function runSelfTests(){
     bustups = [{id:"nb", date:dayKey(new Date()), time:new Date().toISOString(), amount:2, note:""}];
     b = stashBreakdown();
     eq("bust after count adds 2g", r4(b.groundReady), 2.33);
+    // The missing-grind nudge only nags about tokes NEWER than the last
+    // bust-up/count — answering with a grind quiets the old gap.
+    eq("bust-up after unexplained tokes answers the nudge", b.shortfallAt < b.lastGroundAt, true);
+    log.push({id:"r7", time:new Date(Date.now() + 3600000).toISOString(), amount:5, device:"Pipe", size:"Medium", tags:[]});
+    b = stashBreakdown();
+    eq("a newer unexplained toke re-arms the nudge", b.shortfallAt > b.lastGroundAt, true);
+    log.pop();
 
     settings.inventoryFix = null;
 
