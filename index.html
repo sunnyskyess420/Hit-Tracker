@@ -85,13 +85,16 @@
   .wrap{max-width:780px;margin:0 auto}
 
   /* ---------- Header ---------- */
+  /* The whole top stack (title bar + Take a Toke bar) pins while scrolling,
+     so the log button is reachable from anywhere on the page. */
+  .topstack{position:sticky;top:0;z-index:30}
   header.topbar{
-    position:sticky;top:0;z-index:30;
     background:rgba(16,18,20,.92);backdrop-filter:blur(8px);
     margin:0 -14px;padding:10px 14px;
     border-bottom:1px solid var(--border);
     display:flex;align-items:center;gap:8px;
   }
+  .logbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin:8px 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
   /* min-width:0 lets flex shrink the title; without it the sticky header wraps
      to two lines on a phone and the leaf ends up on its own row. */
   header.topbar h1{
@@ -654,12 +657,16 @@
     </div>
   </div>
 
-  <header class="topbar">
-    <h1>Sunnys Tokes Tracker</h1>
-    <button class="ico-btn" title="Lock" aria-label="Lock" onclick="engageLock()"><svg class="ico-20" aria-hidden="true"><use href="#ico-lock"/></svg></button>
-    <button class="ico-btn" aria-label="Panic hide" title="Panic hide" onclick="panic()"><svg class="ico-20" aria-hidden="true"><use href="#ico-hide"/></svg></button>
-    <button class="ico-btn" title="Settings" aria-label="Settings" onclick="openSettings()"><svg class="ico-20" aria-hidden="true"><use href="#ico-sliders"/></svg></button>
-  </header>
+  <div class="topstack">
+    <header class="topbar">
+      <h1>Sunnys Tokes Tracker</h1>
+      <button class="ico-btn" title="Lock" aria-label="Lock" onclick="engageLock()"><svg class="ico-20" aria-hidden="true"><use href="#ico-lock"/></svg></button>
+      <button class="ico-btn" aria-label="Panic hide" title="Panic hide" onclick="panic()"><svg class="ico-20" aria-hidden="true"><use href="#ico-hide"/></svg></button>
+      <button class="ico-btn" title="Settings" aria-label="Settings" onclick="openSettings()"><svg class="ico-20" aria-hidden="true"><use href="#ico-sliders"/></svg></button>
+    </header>
+    <!-- Take a Toke — pinned at the top of the app on every screen position -->
+    <div class="logbar"><button id="logButton">Take a Toke</button></div>
+  </div>
   <p class="sub">Private • local • no account</p>
 
   <!-- T-break banner (only while a break is running) -->
@@ -688,7 +695,6 @@
 
   <!-- ===== LOG CARD ===== -->
 <div class="card">
-    <button id="logButton">Take a Toke</button>
     <div class="quickrow" id="quickButtons"></div>
 
     <div class="row">
@@ -6366,6 +6372,29 @@ if (/[?&]selftest\b/.test(location.search)){
   window.addEventListener("resize", function(){ vp = window.innerHeight || document.documentElement.clientHeight; onScroll(); });
   btn.addEventListener("click", function(){ window.scrollTo({top:0, behavior:"smooth"}); vib(8); });
   onScroll();
+})();
+
+/* ===== Scroll position memory — reopen where you left off ===== */
+(function(){
+  var KEY = "hitTrackerScrollY";
+  var last = -1, t = null;
+  function save(){
+    var y = Math.round(window.scrollY || 0);
+    if (y === last) return;
+    last = y;
+    try { localStorage.setItem(KEY, String(y)); } catch(e){}
+  }
+  window.addEventListener("scroll", function(){ if(!t) t=setTimeout(function(){ t=null; save(); },400); }, {passive:true});
+  window.addEventListener("pagehide", save);
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="hidden") save(); });
+  // Restore after first paint, then again once charts/fonts have settled the page height.
+  function restore(){
+    var y = 0;
+    try { y = +localStorage.getItem(KEY) || 0; } catch(e){}
+    if (y > 0) window.scrollTo(0, y);
+  }
+  setTimeout(restore, 300);
+  setTimeout(restore, 1200);
 })();
 </script>
 </body>
