@@ -730,72 +730,7 @@
       </div>
     </div>
 
-    <div id="details" class="hidden">
-      <label>Toke size</label>
-      <div style="display:flex;align-items:center;gap:8px">
-        <div class="chips" id="sizeChips" style="margin-top:0;flex:1 1 auto"><button class="chip" onclick="setSize('Small')">Small</button><button class="chip active" onclick="setSize('Medium')">Medium</button><button class="chip" onclick="setSize('Large')">Large</button></div>
-        <button class="secondary" style="margin:0;flex:0 0 auto;white-space:nowrap" onclick="saveDetails()" title="Save device, strain, note, tags and before/after moods as your defaults">Save</button>
-      </div>
 
-      <label>Device / method</label>
-      <select id="device" onchange="onDeviceChange()"><option>Pipe</option><option>Vape pen</option><option>Dab rig</option><option>Joint</option><option>Bong</option><option>Edible</option><option>Other</option></select>
-
-      <label>Strain (optional)</label>
-      <input type="text" id="hitStrain" list="strainOptions" placeholder="which jar?" autocomplete="off">
-
-      <label>Amount (g) — total weight of this entry (whole joint, one bowl, etc.). Leave blank to use default (<span id="defGramsSym">0.02</span>g/toke)</label>
-      <input type="number" id="amountInput" step="0.01" min="0" placeholder="auto">
-
-      <label>Note</label>
-      <textarea id="note" placeholder="Optional: strain, setting, effects…"></textarea>
-
-      <label>Tags (tap to add)</label>
-      <div class="chips" id="tagChips"></div>
-      <input type="text" id="newTag" placeholder="+ new tag" style="margin-top:6px" onkeydown="if(event.key==='Enter'){addTagFromInput();event.preventDefault()}">
-
-      <div class="chart-row" style="margin-top:4px">
-        <div>
-          <label>Mood before (1–5)</label>
-          <input type="range" min="1" max="5" id="moodBefore" value="3" oninput="this.nextElementSibling.textContent=this.value">
-          <span class="tiny">3</span>
-        </div>
-        <div>
-          <label>Mood after (1–5)</label>
-          <input type="range" min="1" max="5" id="moodAfter" value="3" oninput="this.nextElementSibling.textContent=this.value">
-          <span class="tiny">3</span>
-        </div>
-      </div>
-      <div class="chart-row">
-        <div>
-          <label>Stress (1–5)</label>
-          <input type="range" min="1" max="5" id="stress" value="3" oninput="this.nextElementSibling.textContent=this.value">
-          <span class="tiny">3</span>
-        </div>
-        <div>
-          <label>Energy (1–5)</label>
-          <input type="range" min="1" max="5" id="energy" value="3" oninput="this.nextElementSibling.textContent=this.value">
-          <span class="tiny">3</span>
-        </div>
-      </div>
-      <div class="chart-row">
-        <div>
-          <label>Sleep last night (1–5)</label>
-          <input type="range" min="1" max="5" id="sleepQuality" value="3" oninput="this.nextElementSibling.textContent=this.value">
-          <span class="tiny">3</span>
-        </div>
-        <div>
-          <label>Company</label>
-          <select id="social">
-            <option value="">—</option>
-            <option value="alone">Alone</option>
-            <option value="others">With others</option>
-          </select>
-        </div>
-      </div>
-
-      <label>Cost override (<span id="curSym">$</span>) — leave blank to auto-calc</label>
-      <input type="number" id="costOverride" step="0.01" min="0" placeholder="auto">
-    </div>
   </div>
 
 <div class="card">
@@ -841,26 +776,6 @@
 
 <div class="card">
     <h2>Entries</h2>
-    <div class="search-row">
-      <select id="filterDevice" onchange="entriesFilterChanged()"><option value="">All devices</option></select>
-      <select id="filterSize" onchange="entriesFilterChanged()"><option value="">All sizes</option></select>
-      <select id="filterTag" onchange="entriesFilterChanged()"><option value="">All tags</option></select>
-    </div>
-    <div class="search-row">
-      <input type="search" id="searchBox" placeholder="Search notes, strain, tags…" oninput="entriesFilterChanged()">
-    </div>
-    <div class="search-row" id="entriesRangeRow">
-      <input type="date" id="filterFrom" onchange="entriesRangeChanged()" aria-label="From date" title="From">
-      <input type="date" id="filterTo" onchange="entriesRangeChanged()" aria-label="To date" title="To">
-      <div class="range-presets">
-        <button class="secondary" onclick="setEntriesRange(7)">7d</button>
-        <button class="secondary" onclick="setEntriesRange(30)">30d</button>
-        <button class="secondary" onclick="setEntriesRange('month')">Month</button>
-        <button class="secondary" onclick="setEntriesRange('all')">All</button>
-        <button class="secondary" onclick="clearEntriesRange()">Clear</button>
-      </div>
-    </div>
-
     <!-- Day navigation: one day at a time -->
     <div class="day-nav">
       <button id="entriesPrevBtn" class="secondary day-btn" onclick="entriesPrevDay()">← Prev day</button>
@@ -877,6 +792,30 @@
     </div>
 
     <div id="entries"></div>
+
+    <details id="entriesTools" style="margin-top:14px">
+      <summary class="tiny" style="cursor:pointer;color:var(--muted);padding:6px 0">Search &amp; filter</summary>
+      <div class="search-row" style="margin-top:8px">
+        <select id="filterDevice" onchange="entriesFilterChanged()"><option value="">All devices</option></select>
+        <select id="filterSize" onchange="entriesFilterChanged()"><option value="">All sizes</option></select>
+        <select id="filterTag" onchange="entriesFilterChanged()"><option value="">All tags</option></select>
+      </div>
+      <div class="search-row">
+        <input type="search" id="searchBox" placeholder="Search notes, strain, tags…" oninput="entriesFilterChanged()">
+      </div>
+      <div class="search-row" id="entriesRangeRow">
+        <input type="date" id="filterFrom" onchange="entriesRangeChanged()" aria-label="From date" title="From">
+        <input type="date" id="filterTo" onchange="entriesRangeChanged()" aria-label="To date" title="To">
+        <div class="range-presets">
+          <button class="secondary" onclick="setEntriesRange(7)">7d</button>
+          <button class="secondary" onclick="setEntriesRange(30)">30d</button>
+          <button class="secondary" onclick="setEntriesRange('month')">Month</button>
+          <button class="secondary" onclick="setEntriesRange('all')">All</button>
+          <button class="secondary" onclick="clearEntriesRange()">Clear</button>
+        </div>
+      </div>
+      <p class="tiny" id="entriesFilterNote" style="margin:6px 0 0"></p>
+    </details>
 
     <div class="row">
       <button class="secondary" onclick="openSettings();showSettingsPane('privacy',true);renderTrashList()">Data &amp; backup →</button>
@@ -1274,6 +1213,85 @@
     <div class="row">
       <button class="secondary danger" onclick="clearAll()">Clear all data</button>
     </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== TOKE DETAILS (was inline above the ring; now a sheet so Entries sits right under it) ===== -->
+<div id="detailsModal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Toke details" onclick="if(event.target===this)closeDetails()">
+  <div class="sheet">
+    <button class="sheet-close" aria-label="Close" onclick="closeDetails()">×</button>
+    <h2>Toke details</h2>
+    <p class="tiny" style="margin-top:0">These apply to the toke you log next. <b>Save</b> keeps them for every toke until you change them.</p>
+<div id="details">
+      <label>Toke size</label>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="chips" id="sizeChips" style="margin-top:0;flex:1 1 auto"><button class="chip" onclick="setSize('Small')">Small</button><button class="chip active" onclick="setSize('Medium')">Medium</button><button class="chip" onclick="setSize('Large')">Large</button></div>
+        <button class="secondary" style="margin:0;flex:0 0 auto;white-space:nowrap" onclick="saveDetails()" title="Save device, strain, note, tags and before/after moods as your defaults">Save</button>
+      </div>
+
+      <label>Device / method</label>
+      <select id="device" onchange="onDeviceChange()"><option>Pipe</option><option>Vape pen</option><option>Dab rig</option><option>Joint</option><option>Bong</option><option>Edible</option><option>Other</option></select>
+
+      <label>Strain (optional)</label>
+      <input type="text" id="hitStrain" list="strainOptions" placeholder="which jar?" autocomplete="off">
+
+      <label>Amount (g) — total weight of this entry (whole joint, one bowl, etc.). Leave blank to use default (<span id="defGramsSym">0.02</span>g/toke)</label>
+      <input type="number" id="amountInput" step="0.01" min="0" placeholder="auto">
+
+      <label>Note</label>
+      <textarea id="note" placeholder="Optional: strain, setting, effects…"></textarea>
+
+      <label>Tags (tap to add)</label>
+      <div class="chips" id="tagChips"></div>
+      <input type="text" id="newTag" placeholder="+ new tag" style="margin-top:6px" onkeydown="if(event.key==='Enter'){addTagFromInput();event.preventDefault()}">
+
+      <div class="chart-row" style="margin-top:4px">
+        <div>
+          <label>Mood before (1–5)</label>
+          <input type="range" min="1" max="5" id="moodBefore" value="3" oninput="this.nextElementSibling.textContent=this.value">
+          <span class="tiny">3</span>
+        </div>
+        <div>
+          <label>Mood after (1–5)</label>
+          <input type="range" min="1" max="5" id="moodAfter" value="3" oninput="this.nextElementSibling.textContent=this.value">
+          <span class="tiny">3</span>
+        </div>
+      </div>
+      <div class="chart-row">
+        <div>
+          <label>Stress (1–5)</label>
+          <input type="range" min="1" max="5" id="stress" value="3" oninput="this.nextElementSibling.textContent=this.value">
+          <span class="tiny">3</span>
+        </div>
+        <div>
+          <label>Energy (1–5)</label>
+          <input type="range" min="1" max="5" id="energy" value="3" oninput="this.nextElementSibling.textContent=this.value">
+          <span class="tiny">3</span>
+        </div>
+      </div>
+      <div class="chart-row">
+        <div>
+          <label>Sleep last night (1–5)</label>
+          <input type="range" min="1" max="5" id="sleepQuality" value="3" oninput="this.nextElementSibling.textContent=this.value">
+          <span class="tiny">3</span>
+        </div>
+        <div>
+          <label>Company</label>
+          <select id="social">
+            <option value="">—</option>
+            <option value="alone">Alone</option>
+            <option value="others">With others</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Cost override (<span id="curSym">$</span>) — leave blank to auto-calc</label>
+      <input type="number" id="costOverride" step="0.01" min="0" placeholder="auto">
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="secondary" style="background:var(--green);color:#fff;font-weight:700" onclick="logHit()">Log this toke</button>
     </div>
   </div>
 </div>
@@ -2217,7 +2235,7 @@ function r4(v){ return Math.round(v*10000)/10000; }
    =================================================================== */
 function logHit(opts){
   opts = opts || {};
-  const detailsOpen = !document.getElementById("details").classList.contains("hidden");
+  const detailsOpen = !document.getElementById("detailsModal").classList.contains("hidden");
   let size, device, strain=null, note="", moodBefore=null, moodAfter=null, stress=null, energy=null,
       sleepQuality=null, social=null, cost=null, amount=null;
 
@@ -2283,6 +2301,7 @@ function logHit(opts){
   playHitSound();
   pulseLogButton();
   currentDay = dayKey(new Date()); // Entries view → today, so the new toke is visible
+  if (detailsOpen) closeDetails();  // the sheet's job is done once the toke is in
   renderAll();
   maybeShowLimitToast();
 }
@@ -2498,15 +2517,20 @@ function deleteEntry(id){
 }
 
 /* --- Details panel --- */
+function detailsOpen(){ return !document.getElementById("detailsModal").classList.contains("hidden"); }
 function toggleDetails(){
-  const d = document.getElementById("details");
-  d.classList.toggle("hidden");
-  if (!d.classList.contains("hidden")){
-    prefillDeviceAmount();
-    renderTagChips();
-    // The panel expands inside the card, often below the fold — bring it up.
-    d.scrollIntoView({behavior:"smooth", block:"nearest"});
-  }
+  if (detailsOpen()) closeDetails(); else openDetails();
+}
+function openDetails(){
+  prefillDeviceAmount();
+  renderTagChips();
+  document.getElementById("detailsModal").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+}
+function closeDetails(){
+  const m = document.getElementById("detailsModal");
+  if (m) m.classList.add("hidden");
+  document.body.style.overflow = "";
 }
 // Show the remembered grams for the selected device, so the number is visible
 // rather than silently reused.
@@ -4176,8 +4200,34 @@ function entriesToday(){
   renderEntries();
 }
 
+function entriesFilterSummary(){
+  const parts = [];
+  const d=document.getElementById("filterDevice"), sz=document.getElementById("filterSize"),
+        t=document.getElementById("filterTag"), q=document.getElementById("searchBox"),
+        f=document.getElementById("filterFrom"), to=document.getElementById("filterTo");
+  if (d && d.value) parts.push(d.value);
+  if (sz && sz.value) parts.push(sz.value + " size");
+  if (t && t.value) parts.push("#" + t.value);
+  if (q && q.value.trim()) parts.push('\u201c' + q.value.trim() + '\u201d');
+  if (f && f.value) parts.push("from " + f.value);
+  if (to && to.value) parts.push("to " + to.value);
+  return parts;
+}
+// The filters live in a collapsed block under the list, so say out loud when one
+// is on — otherwise entries look missing with nothing on screen explaining it.
+function renderEntriesFilterNote(){
+  const note = document.getElementById("entriesFilterNote");
+  const box  = document.getElementById("entriesTools");
+  if (!note) return;
+  const parts = entriesFilterSummary();
+  if (!parts.length){ note.textContent = ""; return; }
+  note.textContent = "Filtering " + parts.join(" \u00b7 ") + " \u2014 "
+    + filteredEntries().length + " of " + log.length + " tokes.";
+  if (box) box.open = true;
+}
 function renderEntries(){
   const el=document.getElementById("entries");
+  renderEntriesFilterNote();
   const filtered = filteredEntries();
   const days = filteredDayKeys();
   // Only auto-default when no day is set yet. Explicit jumps (including to
@@ -6144,7 +6194,7 @@ function runSelfTests(){
     settings.deviceLastAmount = {};
     settings.lastDevice = "Joint";
     log = []; stash = [];          // bustups stay: the checks below use them
-    document.getElementById("details").classList.remove("hidden");
+    document.getElementById("detailsModal").classList.remove("hidden");
     document.getElementById("device").value = "Joint";
     document.getElementById("amountInput").value = "0.08";
     logHit();
@@ -6242,14 +6292,9 @@ function init(){
 
   // main button behaviour
   document.getElementById("logButton").onclick = ()=>{
-    const detailsOpen = !document.getElementById("details").classList.contains("hidden");
-    if (settings.quickLog && !detailsOpen){
-      logHit({instant:true}); // one-tap quick log
-    } else if (!settings.quickLog && !detailsOpen){
-      toggleDetails(); // open details first
-    } else {
-      logHit(); // log with whatever's in the details panel
-    }
+    if (detailsOpen()){ logHit(); return; }                   // sheet open: log what's in it
+    if (settings.quickLog){ logHit({instant:true}); return; }  // one-tap quick log
+    openDetails();                                             // otherwise ask first
   };
 
   // live gap ticker
