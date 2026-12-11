@@ -1512,6 +1512,7 @@ function defaultSettings(){
     // (one-tap "Vape pen" tokes would otherwise overwrite lastDevice and reset the panel).
     lastDetailsSize: null,
     lastDetailsDevice: null,
+    lastDetailsStrain: undefined, // panel's strain pick; undefined = never set, null = deliberately cleared
     quickButtons: [
       {label:"Pipe toke",  size:"Medium", device:"Pipe",    amount:0.02},
       {label:"Vape pen",  size:"Small",  device:"Vape pen", amount:0.01},
@@ -2264,10 +2265,14 @@ function logHit(opts){
     }
   } else {
     // Quick log: use the quick button's values (or last-used for the main button)
-    // Quick buttons pass explicit size/device — those win. Main button falls back to last-used.
-    size = opts.size || settings.lastSize || "Medium";
-    device = opts.device || settings.lastDevice || "Pipe";
-    strain = opts.strain || settings.lastStrain || null;
+    // Quick buttons pass explicit size/device — those win. Main button falls back
+    // to the details panel's picks first: whatever you last set there is "what I
+    // smoke with", and it beats the previous toke's values.
+    size = opts.size || settings.lastDetailsSize || settings.lastSize || "Medium";
+    device = opts.device || settings.lastDetailsDevice || settings.lastDevice || "Pipe";
+    strain = opts.strain
+      || (settings.lastDetailsStrain !== undefined ? settings.lastDetailsStrain : settings.lastStrain)
+      || null;
     amount = (opts.amount != null && +opts.amount > 0) ? +opts.amount : null;
     // No amount on this button? Use what this device weighed last time.
     if (amount == null && settings.deviceLastAmount && +settings.deviceLastAmount[device] > 0){
@@ -2531,6 +2536,14 @@ function closeDetails(){
   const m = document.getElementById("detailsModal");
   if (m) m.classList.add("hidden");
   document.body.style.overflow = "";
+  // The panel is the source of truth for "what I smoke with": remember its strain
+  // pick — including a deliberate clear — for the next one-tap toke.
+  const strainEl = document.getElementById("hitStrain");
+  if (strainEl){
+    const v = strainEl.value.trim().slice(0, 60);
+    settings.lastDetailsStrain = v || null;
+    saveSettingsObj();
+  }
 }
 // Show the remembered grams for the selected device, so the number is visible
 // rather than silently reused.
@@ -5282,6 +5295,8 @@ function sanitizeImportedSettings(s){
         ground: Math.max(0, Math.min(+s.inventoryFix.ground, +s.inventoryFix.total)) }
     : null;
   s.lastStrain = (typeof s.lastStrain === "string" && s.lastStrain.trim()) ? s.lastStrain.trim().slice(0, 60) : null;
+  s.lastDetailsStrain = (s.lastDetailsStrain === undefined) ? undefined
+    : ((typeof s.lastDetailsStrain === "string" && s.lastDetailsStrain.trim()) ? s.lastDetailsStrain.trim().slice(0, 60) : null);
   s.tbreakStart = (typeof s.tbreakStart === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.tbreakStart)) ? s.tbreakStart : null;
   s.tbreakGoalDays = Math.max(1, Math.min(365, +s.tbreakGoalDays || 7));
   s.checkinReminderHour = Math.min(23, Math.max(0, +s.checkinReminderHour || 0));
@@ -6202,6 +6217,22 @@ function runSelfTests(){
     logHit({instant:true});
     eq("next quick toke uses the remembered grams", log[log.length-1].amount, 0.08);
     eq("other devices unaffected", settings.deviceLastAmount.Pipe, undefined);
+
+    // The details panel's picks are the source of truth for the next one-tap
+    // toke — resetting the panel really does reset what gets logged.
+    settings.lastDetailsDevice = "Pipe"; settings.lastDetailsSize = "Medium"; settings.lastDetailsStrain = null;
+    settings.lastDevice = "Bong"; settings.lastSize = "Large"; settings.lastStrain = "OG";
+    logHit({instant:true});
+    eq("panel device beats last toke's", log[log.length-1].device, "Pipe");
+    eq("panel size beats last toke's", log[log.length-1].size, "Medium");
+    eq("cleared panel strain stays cleared", log[log.length-1].strain, null);
+    settings.lastDetailsDevice = null; settings.lastDetailsSize = null; settings.lastDetailsStrain = undefined;
+    settings.lastDevice = "Bong"; settings.lastSize = "Large"; settings.lastStrain = "OG";
+    logHit({instant:true});
+    eq("no panel pick falls back to last toke", log[log.length-1].device, "Bong");
+    eq("strain falls back to lastStrain", log[log.length-1].strain, "OG");
+    settings.lastDetailsDevice = null; settings.lastDetailsSize = null; settings.lastDetailsStrain = undefined;
+    settings.lastDevice = "Pipe"; settings.lastSize = "Medium"; settings.lastStrain = null;
 
     // Sleep window: 01:00-10:00 must not count toward a gap.
     settings.sleepEnabled = true; settings.sleepStart = "00:00"; settings.sleepEnd = "11:00";
