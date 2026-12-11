@@ -3779,9 +3779,10 @@ function calRender(){
     // One legible number per day. The heat colour still conveys magnitude,
     // so a 3-toke day and a 40-toke day read instantly without counting icons.
     const hitsWord = tokeWord(v.tokes);
+    const gTxt = gramsFmt(v.grams);
     const countHtml = show
-      ? `<span class="cal-tokes${v.tokes >= 100 ? " sm" : ""}">${fmtTokes(v.tokes)}</span>`
-        + (isGrams ? `<span class="cal-g">${gramsFmt(v.grams)}</span>` : "")
+      ? `<span class="cal-tokes${gTxt.length > 4 ? " sm" : ""}">${gTxt}</span>`
+        + `<span class="cal-g">${fmtTokes(v.tokes)}</span>`
       : "";
     const cellTitle = show ? `${hitsWord} \u00b7 ${gramsFmt(v.grams)}` : "No tokes";
     html+=`<div class="cal-cell cal-tier-${tier} ${k===todayK?"today":""}" title="${cellTitle}" aria-label="${d}: ${cellTitle}" onclick="openDay('${k}')" oncontextmenu="event.preventDefault();openReupEditor('${k}')"><span class="n">${d}</span>${countHtml}${hasBustup?`<span class="cal-x"><svg aria-hidden="true"><use href="#ico-grind"/></svg></span>`:""}${hasReup?`<span class="cal-reup"><svg aria-hidden="true"><use href="#ico-reup"/></svg></span>`:""}${vapeDays[k]?`<span class="cal-vape"><svg aria-hidden="true"><use href="#ico-vape"/></svg></span>`:""}${concDays[k]?`<span class="cal-conc"><svg aria-hidden="true"><use href="#ico-conc"/></svg></span>`:""}</div>`;
