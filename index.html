@@ -478,6 +478,17 @@
     --hair:rgba(255,220,240,.10);
     --shadow:0 14px 32px -14px rgba(45,0,24,.85);
   }
+  /* Christmas: deep evergreen surfaces, cream text, cranberry Take a Toke button, gold accents. */
+  html[data-theme="christmas"]{
+    --bg:#0b130e; --surface:#122017; --surface2:#1a2d21;
+    --border:#29463a; --border2:#3a5f4e;
+    --text:#f7f1e3; --muted:#bcc8b4; --muted2:#8a9a85;
+    --green:#1e6b3a; --green-bright:#5fce7a; --amber:#f2c14e; --red:#c0392b; --blue:#a8c8e8;
+    --btn-a:#c62828; --btn-b:#8e1b1b;
+    --glow-a:rgba(242,193,78,.16); --glow-b:rgba(95,206,122,.13);
+    --hair:rgba(255,244,220,.08);
+    --shadow:0 14px 32px -14px rgba(0,0,0,.8);
+  }
 
   /* ambient light behind the leaf texture */
   body{
@@ -533,6 +544,7 @@
   .sw-earthy{background:radial-gradient(circle at 32% 26%, #d99a4e, #1d1710 74%)}
   .sw-groovy{background:radial-gradient(circle at 32% 26%, #f5a524, #241a0d 72%), linear-gradient(160deg,#c084fc,#1a1206)}
   .sw-bubblegum{background:radial-gradient(circle at 32% 26%, #ff8fc0, #241420 74%), linear-gradient(160deg,#ff6fa8,#c9a0ff)}
+  .sw-christmas{background:radial-gradient(circle at 32% 26%, #e5484d, #0b130e 72%), linear-gradient(160deg,#1e6b3a,#0b130e)}
 
   /* palette-aware surfaces that were hard-coded before */
   :root{
@@ -550,6 +562,10 @@
   html[data-theme="bubblegum"]{
     --bust-a:#6d3a52; --bust-b:#4a2436; --bust-line:#8f4f6d;
     --reup-a:#5c3a86; --reup-b:#3d2459; --reup-line:#7c53ab;
+  }
+  html[data-theme="christmas"]{
+    --bust-a:#5a2d1e; --bust-b:#3d1d13; --bust-line:#7c4630;
+    --reup-a:#7a1f1f; --reup-b:#521515; --reup-line:#a83232;
   }
   .bustup-btn{background:linear-gradient(180deg,var(--bust-a),var(--bust-b)); border-color:var(--bust-line)}
   .reup-btn{background:linear-gradient(180deg,var(--reup-a),var(--reup-b)); border-color:var(--reup-line)}
@@ -1160,6 +1176,7 @@
           <button class="theme-swatch" data-theme-opt="earthy" onclick="setTheme('earthy')"><span class="sw sw-earthy"></span>Earthy</button>
           <button class="theme-swatch" data-theme-opt="groovy" onclick="setTheme('groovy')"><span class="sw sw-groovy"></span>Groovy</button>
           <button class="theme-swatch" data-theme-opt="bubblegum" onclick="setTheme('bubblegum')"><span class="sw sw-bubblegum"></span>Bubblegum</button>
+          <button class="theme-swatch" data-theme-opt="christmas" onclick="setTheme('christmas')"><span class="sw sw-christmas"></span>Christmas</button>
         </div>
       </details>
 <h2 style="font-size:13px;color:var(--muted);margin-top:14px">Privacy & security</h2>
@@ -1661,7 +1678,7 @@ function applyState(state){
   settings.lowStashThreshold = +settings.lowStashThreshold || 7;
   settings.bustupGrams = clampBustupGrams(settings.bustupGrams);
   settings.monthlyBudget = Math.max(0, +settings.monthlyBudget || 0);
-  settings.theme = ["neon","earthy","groovy","bubblegum"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
+  settings.theme = ["neon","earthy","groovy","bubblegum","christmas"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
   const fix = settings.inventoryFix;
   settings.inventoryFix = (fix && typeof fix === "object"
       && !isNaN(+fix.total) && !isNaN(+fix.ground) && +fix.total >= 0 && +fix.ground >= 0)
@@ -1772,7 +1789,7 @@ function loadAll(){
   settings.lowStashThreshold = +settings.lowStashThreshold || 7;
   settings.bustupGrams = clampBustupGrams(settings.bustupGrams);
   settings.monthlyBudget = Math.max(0, +settings.monthlyBudget || 0);
-  settings.theme = ["neon","earthy","groovy","bubblegum"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
+  settings.theme = ["neon","earthy","groovy","bubblegum","christmas"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
   const fix = settings.inventoryFix;
   settings.inventoryFix = (fix && typeof fix === "object"
       && !isNaN(+fix.total) && !isNaN(+fix.ground) && +fix.total >= 0 && +fix.ground >= 0)
@@ -2146,12 +2163,12 @@ function updateThemeColor(){
   if (bg) meta.setAttribute("content", bg);
 }
 function applyTheme(){
-  const t = ["neon","earthy","groovy","bubblegum"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
+  const t = ["neon","earthy","groovy","bubblegum","christmas"].indexOf(settings.theme) >= 0 ? settings.theme : "neon";
   document.documentElement.setAttribute("data-theme", t);
   updateThemeColor();
 }
 function setTheme(t){
-  if (["neon","earthy","groovy","bubblegum"].indexOf(t) < 0) return;
+  if (["neon","earthy","groovy","bubblegum","christmas"].indexOf(t) < 0) return;
   settings.theme = t;
   saveSettingsObj();
   applyTheme();
@@ -5287,7 +5304,7 @@ function sanitizeImportedSettings(s){
         .map(([d, v]) => [d.slice(0, 40), +v]))
     : {};
   s.monthlyBudget = Math.max(0, Math.min(100000, +s.monthlyBudget || 0));
-  s.theme = ["neon","earthy","groovy","bubblegum"].indexOf(s.theme) >= 0 ? s.theme : "neon";
+  s.theme = ["neon","earthy","groovy","bubblegum","christmas"].indexOf(s.theme) >= 0 ? s.theme : "neon";
   s.inventoryFix = (s.inventoryFix && typeof s.inventoryFix === "object"
       && !isNaN(+s.inventoryFix.total) && !isNaN(+s.inventoryFix.ground))
     ? { at: isNaN(+new Date(s.inventoryFix.at)) ? new Date().toISOString() : s.inventoryFix.at,
